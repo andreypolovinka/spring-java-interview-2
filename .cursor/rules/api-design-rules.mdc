@@ -1,0 +1,436 @@
+---
+description: API Design Rules - Contract-First REST Development
+globs: ["**/*"]
+alwaysApply: false
+convertedAt: "2025-09-21T06:02:43.379183Z"
+---
+# API Design Rules - Contract-First REST Development
+
+## API Contract-First Process
+
+### 1. OpenAPI Specification MUST Come First
+```yaml
+# api/openapi.yaml - Define BEFORE any code
+openapi: 3.0.3
+info:
+  title: Domain Service API
+  version: 1.0.0
+  description: |
+    API following REST best practices and HATEOAS principles
+    
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development
+
+paths:
+  /resources:
+    get:
+      summary: List resources with pagination
+      operationId: listResources
+      tags: [Resources]
+      parameters:
+        - $ref: '#/components/parameters/PageNumber'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/SortBy'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, PENDING, COMPLETED, CANCELLED]
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    
+    post:
+      summary: Create new resource
+      operationId: createResource
+      tags: [Resources]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResourceRequest'
+      responses:
+        '201':
+          description: Resource created
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+```
+
+### 2. Contract Validation Process
+```
+1. Define OpenAPI spec
+2. Review with stakeholders
+3. Generate server stubs
+4. Generate client code
+5. Create contract tests
+6. Implement endpoints
+```
+
+### 3. YAGNI Principle for APIs
+```yaml
+# BAD ❌ - Speculative endpoints
+paths:
+  /resources:                    # ✅ Needed
+  /resources/{id}:               # ✅ Needed
+  /resources/{id}/archive:       # ❌ Not requested
+  /resources/{id}/duplicate:     # ❌ Not requested
+  /resources/bulk:               # ❌ Not requested
+  /resources/export:             # ❌ Not requested
+
+# GOOD ✅ - Only what's needed NOW
+paths:
+  /resources:         # List and create
+  /resources/{id}:    # Get, update, delete
+```
+
+## REST Best Practices
+
+### 1. Resource Naming Conventions
+```
+# Plural nouns for collections
+GET    /api/v1/orders           # List orders
+POST   /api/v1/orders           # Create order
+
+# Singular for specific resource
+GET    /api/v1/orders/{id}      # Get specific order
+PUT    /api/v1/orders/{id}      # Update order
+DELETE /api/v1/orders/{id}      # Delete order
+
+# Sub-resources
+GET    /api/v1/orders/{id}/items       # Order items
+POST   /api/v1/orders/{id}/items       # Add item
+
+# Actions as resources (not verbs)
+POST   /api/v1/orders/{id}/cancellation   # Cancel order
+POST   /api/v1/orders/{id}/confirmation   # Confirm order
+```
+
+### 2. HTTP Status Codes
+```java
+// Success Codes
+200 OK              // GET, PUT success
+201 Created         // POST success with Location header
+204 No Content      // DELETE success, PUT with no response body
+
+// Client Error Codes
+400 Bad Request     // Invalid request format
+401 Unauthorized    // Authentication required
+403 Forbidden       // Authenticated but not authorized
+404 Not Found       // Resource doesn't exist
+409 Conflict        // State conflict (e.g., duplicate)
+422 Unprocessable   // Valid format but semantic errors
+
+// Server Error Codes
+500 Internal Error  // Unexpected server error
+503 Unavailable    // Temporary unavailable
+```
+
+### 3. Request/Response Standards
+```java
+// Request DTO
+public record CreateResourceRequest(
+    @NotNull @Size(min = 1, max = 100) String name,
+    @NotNull @Valid ResourceDetails details,
+    @Email String contactEmail
+) {
+    // Compact constructor for additional validation
+    public CreateResourceRequest {
+        // Custom validation beyond annotations
+    }
+}
+
+// Response DTO with HATEOAS
+public record ResourceResponse(
+    UUID id,
+    String name,
+    ResourceStatus status,
+    Instant createdAt,
+    Instant updatedAt,
+    Links _links  // HATEOAS links
+) {
+    public record Links(
+        Link self,
+        Link update,
+        Link delete,
+        Link items
+    ) {}
+}
+```
+
+### 4. Pagination Standards
+```java
+// Pagination Request
+public record PageRequest(
+    @Min(1) int page,
+    @Min(1) @Max(100) int size,
+    String sortBy,
+    SortDirection direction
+) {
+    public static PageRequest defaultPage() {
+        return new PageRequest(1, 20, "createdAt", SortDirection.DESC);
+    }
+}
+
+// Pagination Response
+public record PageResponse<T>(
+    List<T> content,
+    PageMetadata metadata,
+    Links _links
+) {
+    public record PageMetadata(
+        int page,
+        int size,
+        long totalElements,
+        int totalPages,
+        boolean first,
+        boolean last
+    ) {}
+    
+    public record Links(
+        Link self,
+        Link first,
+        Link last,
+        Link next,
+        Link previous
+    ) {}
+}
+```
+
+## API Versioning Strategy
+
+### 1. URL Path Versioning
+```
+/api/v1/resources  # Version 1
+/api/v2/resources  # Version 2 (breaking changes)
+```
+
+### 2. Version Compatibility Rules
+```java
+// Non-breaking changes (no version bump):
+// - Adding optional fields
+// - Adding new endpoints
+// - Adding new optional parameters
+
+// Breaking changes (require version bump):
+// - Removing fields
+// - Changing field types
+// - Changing required fields
+// - Removing endpoints
+```
+
+## Error Handling Standards
+
+### 1. Error Response Format
+```java
+public record ErrorResponse(
+    String type,          // Error category
+    String title,         // Human-readable summary
+    int status,          // HTTP status code
+    String detail,       // Specific error message
+    String instance,     // Request ID for tracking
+    Instant timestamp,
+    List<FieldError> errors  // Field-level errors
+) {
+    public record FieldError(
+        String field,
+        String message,
+        Object rejectedValue
+    ) {}
+}
+```
+
+### 2. Global Exception Handler
+```java
+@RestControllerAdvice
+@Slf4j
+public class GlobalExceptionHandler {
+    
+    @ExceptionHandler(ValidationException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(
+            ValidationException ex, 
+            HttpServletRequest request) {
+        
+        log.warn("Validation error for request: {}, errors: {}", 
+                 request.getRequestURI(), ex.getErrors());
+        
+        var error = ErrorResponse.builder()
+            .type("validation_error")
+            .title("Validation Failed")
+            .status(400)
+            .detail("Request validation failed")
+            .instance(request.getRequestId())
+            .timestamp(Instant.now())
+            .errors(mapFieldErrors(ex))
+            .build();
+            
+        return ResponseEntity.badRequest().body(error);
+    }
+}
+```
+
+## API Documentation
+
+### 1. SpringDoc Integration
+```java
+@Configuration
+public class OpenApiConfig {
+    
+    @Bean
+    public OpenAPI customOpenAPI() {
+        return new OpenAPI()
+            .info(new Info()
+                .title("Service API")
+                .version("1.0.0")
+                .description("Service REST API Documentation"))
+            .addSecurityItem(new SecurityRequirement().addList("bearer-jwt"))
+            .components(new Components()
+                .addSecuritySchemes("bearer-jwt",
+                    new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")));
+    }
+}
+```
+
+### 2. Controller Documentation
+```java
+@RestController
+@RequestMapping("/api/v1/resources")
+@Tag(name = "Resources", description = "Resource management operations")
+@Validated
+@Slf4j
+public class ResourceController {
+    
+    @Operation(
+        summary = "Create new resource",
+        description = "Creates a new resource and returns it with generated ID"
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "201",
+            description = "Resource created successfully",
+            headers = @Header(name = "Location", description = "Created resource URI")
+        ),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Invalid request data",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+        )
+    })
+    @PostMapping
+    public ResponseEntity<ResourceResponse> create(
+            @Valid @RequestBody CreateResourceRequest request) {
+        
+        log.info("Creating resource with name: {}", request.name());
+        
+        var command = mapToCommand(request);
+        var resourceId = createResourceUseCase.execute(command);
+        var response = mapToResponse(resourceId);
+        
+        var location = ServletUriComponentsBuilder
+            .fromCurrentRequest()
+            .path("/{id}")
+            .buildAndExpand(resourceId)
+            .toUri();
+            
+        return ResponseEntity.created(location).body(response);
+    }
+}
+```
+
+## Content Negotiation
+
+### 1. Media Type Support
+```java
+@GetMapping(produces = {
+    MediaType.APPLICATION_JSON_VALUE,
+    "application/hal+json",
+    "application/vnd.api+json"
+})
+public ResourceResponse getResource(@PathVariable UUID id) {
+    // Content negotiation handled by Spring
+}
+```
+
+### 2. API Evolution Strategy
+```java
+// Version 1 - Original
+public record ResourceV1(
+    UUID id,
+    String name,
+    String description
+) {}
+
+// Version 2 - Backward compatible (adding optional field)
+public record ResourceV2(
+    UUID id,
+    String name,
+    String description,
+    @Nullable String category  // New optional field
+) {}
+
+// Version 3 - Breaking change (requires new API version)
+public record ResourceV3(
+    UUID id,
+    String title,  // Renamed from 'name'
+    String description,
+    ResourceCategory category  // Now required and typed
+) {}
+```
+
+## API Testing Contract
+
+### Contract Tests
+```java
+@SpringBootTest
+@AutoConfigureMockMvc
+class ResourceContractTest {
+    
+    @Test
+    void shouldMatchOpenApiContract() throws Exception {
+        mockMvc.perform(get("/api/v1/resources"))
+            .andExpect(status().isOk())
+            .andDo(document("list-resources"))
+            .andDo(result -> {
+                // Validate against OpenAPI schema
+                OpenApiValidator.validate(result, "openapi.yaml");
+            });
+    }
+}
+```
+
+## API Checklist
+
+### Before Implementation
+- [ ] OpenAPI spec defined
+- [ ] Request/Response DTOs designed
+- [ ] Error responses specified
+- [ ] Pagination approach decided
+- [ ] Validation rules documented
+- [ ] Contract tests written
+
+### After Implementation
+- [ ] All endpoints match OpenAPI spec
+- [ ] Proper HTTP status codes used
+- [ ] HATEOAS links included
+- [ ] Error handling consistent
+- [ ] Documentation generated
+- [ ] Contract tests passing

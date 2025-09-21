@@ -1,0 +1,560 @@
+---
+description: Database Rules - Schema-First with PostgreSQL, JOOQ & Liquibase
+globs: ["**/*"]
+alwaysApply: false
+convertedAt: "2025-09-21T06:02:43.378225Z"
+---
+# Database Rules - Schema-First with PostgreSQL, JOOQ & Liquibase
+
+## Database Schema-First Process
+
+### 1. Define Schema BEFORE Entity Classes
+```sql
+-- migrations/V001__create_initial_schema.sql
+-- Define complete schema first, then generate JOOQ classes
+
+CREATE SCHEMA IF NOT EXISTS domain;
+
+-- Use UUID for all primary keys
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- Audit fields for all tables
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+```
+
+### 2. Liquibase Change Management
+```xml
+<!-- src/main/resources/db/changelog/db.changelog-master.xml -->
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.x.xsd">
+
+    <!-- Organize by release versions -->
+    <include file="db/changelog/releases/1.0.0/changelog.xml"/>
+    <include file="db/changelog/releases/1.1.0/changelog.xml"/>
+</databaseChangeLog>
+```
+
+```xml
+<!-- db/changelog/releases/1.0.0/001-create-base-tables.xml -->
+<changeSet id="001-create-base-tables" author="architect">
+    <createTable tableName="resources" schemaName="domain">
+        <column name="id" type="UUID" defaultValueComputed="uuid_generate_v4()">
+            <constraints primaryKey="true" nullable="false"/>
+        </column>
+        <column name="external_id" type="VARCHAR(100)">
+            <constraints unique="true" nullable="false"/>
+        </column>
+        <column name="name" type="VARCHAR(255)">
+            <constraints nullable="false"/>
+        </column>
+        <column name="status" type="VARCHAR(50)">
+            <constraints nullable="false"/>
+        </column>
+        <column name="metadata" type="JSONB"/>
+        <column name="created_at" type="TIMESTAMP WITH TIME ZONE" 
+                defaultValueComputed="CURRENT_TIMESTAMP">
+            <constraints nullable="false"/>
+        </column>
+        <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" 
+                defaultValueComputed="CURRENT_TIMESTAMP">
+            <constraints nullable="false"/>
+        </column>
+        <column name="version" type="BIGINT" defaultValue="0">
+            <constraints nullable="false"/>
+        </column>
+    </createTable>
+    
+    <createIndex tableName="resources" indexName="idx_resources_status">
+        <column name="status"/>
+    </createIndex>
+    
+    <createIndex tableName="resources" indexName="idx_resources_created_at">
+        <column name="created_at" descending="true"/>
+    </createIndex>
+    
+    <addForeignKeyConstraint 
+        baseTableName="resource_items" 
+        baseColumnNames="resource_id"
+        constraintName="fk_items_resource"
+        referencedTableName="resources"
+        referencedColumnNames="id"
+        onDelete="CASCADE"/>
+        
+    <rollback>
+        <dropTable tableName="resources" schemaName="domain"/>
+    </rollback>
+</changeSet>
+```
+
+### 3. Schema Design Principles
+
+#### YAGNI for Database
+```sql
+-- BAD ❌ - Speculative columns
+CREATE TABLE users (
+    id UUID PRIMARY KEY,
+    email VARCHAR(255) NOT NULL,
+    phone VARCHAR(50),        -- Not needed yet
+    address_line1 VARCHAR,    -- Not needed yet
+    address_line2 VARCHAR,    -- Not needed yet
+    city VARCHAR,            -- Not needed yet
+    country VARCHAR,         -- Not needed yet
+    preferences JSONB,       -- Not needed yet
+    tags TEXT[],            -- Not needed yet
+    score INTEGER           -- Not needed yet
+);
+
+-- GOOD ✅ - Only what's needed NOW
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    email VARCHAR(255) NOT NULL UNIQUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+#### Normalization Rules
+```sql
+-- Proper normalization (3NF by default)
+CREATE TABLE orders (
+    id UUID PRIMARY KEY,
+    customer_id UUID NOT NULL REFERENCES customers(id),
+    status VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE order_items (
+    id UUID PRIMARY KEY,
+    order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id UUID NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0),
+    UNIQUE(order_id, product_id)
+);
+```
+
+## JOOQ Configuration
+
+### 1. JOOQ Code Generation
+```xml
+<!-- pom.xml -->
+<plugin>
+    <groupId>org.jooq</groupId>
+    <artifactId>jooq-codegen-maven</artifactId>
+    <version>${jooq.version}</version>
+    <configuration>
+        <jdbc>
+            <driver>org.postgresql.Driver</driver>
+            <url>jdbc:postgresql://localhost:5432/testdb</url>
+            <user>test</user>
+            <password>test</password>
+        </jdbc>
+        <generator>
+            <database>
+                <name>org.jooq.meta.postgres.PostgresDatabase</name>
+                <includes>domain.*</includes>
+                <excludes>
+                    DATABASECHANGELOG.*
+                    | DATABASECHANGELOGLOCK
+                </excludes>
+                <inputSchema>domain</inputSchema>
+            </database>
+            <generate>
+                <records>true</records>
+                <immutablePojos>true</immutablePojos>
+                <fluentSetters>true</fluentSetters>
+                <javaTimeTypes>true</javaTimeTypes>
+                <deprecationOnUnknownTypes>false</deprecationOnUnknownTypes>
+            </generate>
+            <target>
+                <packageName>com.company.infrastructure.jooq</packageName>
+                <directory>target/generated-sources/jooq</directory>
+            </target>
+        </generator>
+    </configuration>
+</plugin>
+```
+
+### 2. JOOQ Repository Implementation
+```java
+@Repository
+@RequiredArgsConstructor
+@Slf4j
+public class JooqResourceRepository implements ResourceRepository {
+    
+    private final DSLContext dsl;
+    private final ResourceMapper mapper;
+    
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Resource> findById(ResourceId id) {
+        log.debug("Finding resource by id: {}", id);
+        
+        return dsl.selectFrom(RESOURCES)
+            .where(RESOURCES.ID.eq(id.value()))
+            .fetchOptional()
+            .map(mapper::toDomain);
+    }
+    
+    @Override
+    @Transactional
+    public ResourceId save(Resource resource) {
+        log.info("Saving resource with external id: {}", resource.getExternalId());
+        
+        var record = dsl.insertInto(RESOURCES)
+            .set(RESOURCES.EXTERNAL_ID, resource.getExternalId())
+            .set(RESOURCES.NAME, resource.getName())
+            .set(RESOURCES.STATUS, resource.getStatus().name())
+            .set(RESOURCES.METADATA, JSONB.valueOf(resource.getMetadata()))
+            .onConflict(RESOURCES.ID)
+            .doUpdate()
+            .set(RESOURCES.NAME, resource.getName())
+            .set(RESOURCES.STATUS, resource.getStatus().name())
+            .set(RESOURCES.VERSION, RESOURCES.VERSION.plus(1))
+            .returning()
+            .fetchOne();
+            
+        return new ResourceId(record.getId());
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Resource> findAll(SearchCriteria criteria, PageRequest pageRequest) {
+        log.debug("Finding resources with criteria: {}, page: {}", criteria, pageRequest);
+        
+        var conditions = buildConditions(criteria);
+        
+        var totalCount = dsl.selectCount()
+            .from(RESOURCES)
+            .where(conditions)
+            .fetchOne(0, Long.class);
+            
+        var resources = dsl.selectFrom(RESOURCES)
+            .where(conditions)
+            .orderBy(getSortFields(pageRequest))
+            .limit(pageRequest.size())
+            .offset((pageRequest.page() - 1) * pageRequest.size())
+            .fetch()
+            .map(mapper::toDomain);
+            
+        return new Page<>(resources, pageRequest, totalCount);
+    }
+    
+    private Condition buildConditions(SearchCriteria criteria) {
+        var conditions = DSL.trueCondition();
+        
+        if (criteria.status() != null) {
+            conditions = conditions.and(RESOURCES.STATUS.eq(criteria.status()));
+        }
+        
+        if (criteria.fromDate() != null) {
+            conditions = conditions.and(RESOURCES.CREATED_AT.ge(criteria.fromDate()));
+        }
+        
+        if (criteria.searchTerm() != null && !criteria.searchTerm().isBlank()) {
+            conditions = conditions.and(
+                RESOURCES.NAME.containsIgnoreCase(criteria.searchTerm())
+                .or(RESOURCES.EXTERNAL_ID.containsIgnoreCase(criteria.searchTerm()))
+            );
+        }
+        
+        return conditions;
+    }
+}
+```
+
+### 3. Database Transaction Management
+```java
+@Configuration
+@EnableTransactionManagement
+public class DatabaseConfig {
+    
+    @Bean
+    public DataSource dataSource() {
+        return DataSourceBuilder.create()
+            .type(HikariDataSource.class)
+            .build();
+    }
+    
+    @Bean
+    public DSLContext dslContext(DataSource dataSource) {
+        return DSL.using(dataSource, SQLDialect.POSTGRES);
+    }
+    
+    @Bean
+    public PlatformTransactionManager transactionManager(DataSource dataSource) {
+        return new DataSourceTransactionManager(dataSource);
+    }
+}
+
+// Transaction boundaries at use case level
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class CreateResourceUseCase {
+    
+    @Transactional
+    public ResourceId execute(CreateResourceCommand command) {
+        // All database operations within same transaction
+    }
+}
+```
+
+## PostgreSQL Best Practices
+
+### 1. Indexing Strategy
+```sql
+-- Primary key index (automatic)
+-- Foreign key indexes (manual)
+CREATE INDEX idx_order_items_order_id ON order_items(order_id);
+CREATE INDEX idx_order_items_product_id ON order_items(product_id);
+
+-- Composite indexes for common queries
+CREATE INDEX idx_orders_customer_status ON orders(customer_id, status)
+    WHERE status IN ('PENDING', 'PROCESSING');
+
+-- Partial indexes for filtered queries
+CREATE INDEX idx_active_resources ON resources(created_at DESC)
+    WHERE status = 'ACTIVE';
+
+-- JSONB indexes
+CREATE INDEX idx_resource_metadata ON resources USING GIN (metadata);
+```
+
+### 2. PostgreSQL Specific Features
+```sql
+-- Use JSONB for flexible data
+CREATE TABLE events (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    type VARCHAR(100) NOT NULL,
+    payload JSONB NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Use arrays for tags/categories
+CREATE TABLE products (
+    id UUID PRIMARY KEY,
+    name VARCHAR(255),
+    tags TEXT[] DEFAULT '{}',
+    CHECK (array_length(tags, 1) <= 10)
+);
+
+-- Use range types for time periods
+CREATE TABLE availability_slots (
+    id UUID PRIMARY KEY,
+    resource_id UUID REFERENCES resources(id),
+    time_range TSTZRANGE NOT NULL,
+    EXCLUDE USING GIST (resource_id WITH =, time_range WITH &&)
+);
+
+-- Use CTEs for complex queries
+WITH recent_orders AS (
+    SELECT * FROM orders 
+    WHERE created_at > CURRENT_DATE - INTERVAL '30 days'
+),
+order_totals AS (
+    SELECT 
+        order_id, 
+        SUM(quantity * unit_price) as total
+    FROM order_items
+    GROUP BY order_id
+)
+SELECT o.*, ot.total
+FROM recent_orders o
+JOIN order_totals ot ON o.id = ot.order_id;
+```
+
+### 3. Performance Optimization
+```sql
+-- Use EXPLAIN ANALYZE for query optimization
+EXPLAIN (ANALYZE, BUFFERS) 
+SELECT * FROM orders WHERE customer_id = ?;
+
+-- Optimize for read-heavy workloads
+ALTER TABLE resources SET (fillfactor = 90);
+
+-- Use materialized views for expensive aggregations
+CREATE MATERIALIZED VIEW daily_stats AS
+SELECT 
+    DATE(created_at) as date,
+    COUNT(*) as total_orders,
+    SUM(total_amount) as revenue
+FROM orders
+GROUP BY DATE(created_at);
+
+CREATE UNIQUE INDEX ON daily_stats(date);
+
+-- Refresh strategy
+REFRESH MATERIALIZED VIEW CONCURRENTLY daily_stats;
+```
+
+## Database Testing
+
+### 1. Test Containers Setup
+```java
+@TestConfiguration
+public class TestDatabaseConfig {
+    
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15")
+        .withDatabaseName("testdb")
+        .withUsername("test")
+        .withPassword("test")
+        .withInitScript("db/test-data.sql");
+    
+    @Bean
+    @Primary
+    public DataSource testDataSource() {
+        return DataSourceBuilder.create()
+            .url(postgres.getJdbcUrl())
+            .username(postgres.getUsername())
+            .password(postgres.getPassword())
+            .driverClassName(postgres.getDriverClassName())
+            .build();
+    }
+}
+```
+
+### 2. Repository Testing
+```java
+@DataJpaTest
+@Import(TestDatabaseConfig.class)
+@Sql(scripts = "/db/test-fixtures.sql")
+@Rollback
+class ResourceRepositoryTest {
+    
+    @Autowired
+    private DSLContext dsl;
+    
+    private JooqResourceRepository repository;
+    
+    @BeforeEach
+    void setUp() {
+        repository = new JooqResourceRepository(dsl, new ResourceMapper());
+    }
+    
+    @Test
+    @DisplayName("Should save and retrieve resource")
+    void shouldSaveAndRetrieve() {
+        // Given
+        var resource = createTestResource();
+        
+        // When
+        var savedId = repository.save(resource);
+        var retrieved = repository.findById(savedId);
+        
+        // Then
+        assertThat(retrieved)
+            .isPresent()
+            .hasValueSatisfying(r -> {
+                assertThat(r.getName()).isEqualTo(resource.getName());
+                assertThat(r.getStatus()).isEqualTo(resource.getStatus());
+            });
+    }
+}
+```
+
+## Migration Best Practices
+
+### 1. Migration Naming Convention
+```
+V{version}__{description}.sql
+V001__create_initial_schema.sql
+V002__add_user_table.sql
+V003__add_index_on_email.sql
+```
+
+### 2. Safe Migration Patterns
+```sql
+-- Adding columns (safe)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
+
+-- Dropping columns (use two-phase)
+-- Phase 1: Stop using column in code
+-- Phase 2: Drop column after deployment
+ALTER TABLE users DROP COLUMN deprecated_field;
+
+-- Renaming (use three-phase)
+-- Phase 1: Add new column
+ALTER TABLE users ADD COLUMN email_address VARCHAR(255);
+-- Phase 2: Copy data and use new column
+UPDATE users SET email_address = email;
+-- Phase 3: Drop old column
+ALTER TABLE users DROP COLUMN email;
+
+-- Adding NOT NULL constraint (two-phase)
+-- Phase 1: Add column as nullable with default
+ALTER TABLE users ADD COLUMN status VARCHAR(50) DEFAULT 'ACTIVE';
+-- Phase 2: After backfill, add constraint
+ALTER TABLE users ALTER COLUMN status SET NOT NULL;
+```
+
+### 3. Rollback Strategy
+```xml
+<changeSet id="004-add-column" author="developer">
+    <addColumn tableName="resources">
+        <column name="description" type="TEXT"/>
+    </addColumn>
+    <rollback>
+        <dropColumn tableName="resources" columnName="description"/>
+    </rollback>
+</changeSet>
+```
+
+## Database Monitoring
+
+### 1. Query Performance Monitoring
+```sql
+-- Enable query logging for slow queries
+ALTER SYSTEM SET log_min_duration_statement = 1000; -- Log queries > 1s
+
+-- Monitor table sizes
+SELECT 
+    schemaname,
+    tablename,
+    pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) AS size
+FROM pg_tables
+WHERE schemaname = 'domain'
+ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC;
+
+-- Check for missing indexes
+SELECT 
+    schemaname,
+    tablename,
+    attname,
+    n_distinct,
+    correlation
+FROM pg_stats
+WHERE schemaname = 'domain'
+    AND n_distinct > 100
+    AND correlation < 0.1
+ORDER BY n_distinct DESC;
+```
+
+## Database Checklist
+
+### Before Implementation
+- [ ] Complete schema designed
+- [ ] Indexes planned
+- [ ] Constraints defined
+- [ ] Migration scripts written
+- [ ] Rollback strategy defined
+- [ ] Test data prepared
+
+### After Implementation
+- [ ] JOOQ classes generated
+- [ ] Repositories tested
+- [ ] Migrations tested
+- [ ] Performance verified
+- [ ] Constraints working
+- [ ] Rollback tested

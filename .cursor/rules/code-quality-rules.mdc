@@ -1,0 +1,382 @@
+---
+description: Code Quality Rules - Clean Code & SOLID Principles
+globs: ["**/*"]
+alwaysApply: false
+convertedAt: "2025-09-21T06:02:43.371479Z"
+---
+# Code Quality Rules - Clean Code & SOLID Principles
+
+## Core Programming Principles
+
+### 1. SOLID Principles
+```java
+// Single Responsibility Principle
+// BAD ❌
+public class UserService {
+    public void createUser(User user) { }
+    public void sendEmail(String email) { }  // Wrong responsibility
+    public void generateReport() { }         // Wrong responsibility
+}
+
+// GOOD ✅
+public class UserService {
+    private final UserRepository repository;
+    private final EventPublisher eventPublisher;
+    
+    public UserId createUser(CreateUserCommand command) {
+        // Single responsibility: user creation business logic
+    }
+}
+
+// Open/Closed Principle - Use strategy pattern
+public interface PricingStrategy {
+    Money calculate(Order order);
+}
+
+@Component
+public class StandardPricingStrategy implements PricingStrategy { }
+@Component 
+public class PremiumPricingStrategy implements PricingStrategy { }
+
+// Liskov Substitution - Subtypes must be substitutable
+// Interface Segregation - Small, focused interfaces
+public interface Readable { Optional<T> findById(ID id); }
+public interface Writable { ID save(T entity); }
+public interface Repository extends Readable, Writable { }
+
+// Dependency Inversion - Depend on abstractions
+@RequiredArgsConstructor  // Constructor injection only
+public class OrderService {
+    private final OrderRepository repository;  // Interface, not implementation
+    private final PaymentGateway gateway;      // Interface, not implementation
+}
+```
+
+### 2. DRY (Don't Repeat Yourself)
+```java
+// BAD ❌ - Duplicated validation logic
+public class UserController {
+    public void createUser(UserDto dto) {
+        if (dto.getEmail() == null || !dto.getEmail().contains("@")) {
+            throw new ValidationException("Invalid email");
+        }
+    }
+    
+    public void updateUser(UserDto dto) {
+        if (dto.getEmail() == null || !dto.getEmail().contains("@")) {
+            throw new ValidationException("Invalid email");
+        }
+    }
+}
+
+// GOOD ✅ - Extracted to value object
+public record Email(String value) {
+    public Email {
+        if (value == null || !value.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+            throw new IllegalArgumentException("Invalid email: " + value);
+        }
+    }
+}
+```
+
+## Java 17-21 Modern Features
+
+### 1. Records for Immutable Data
+```java
+// DTOs and Value Objects
+public record CreateOrderCommand(
+    CustomerId customerId,
+    List<OrderItem> items,
+    ShippingAddress address
+) {
+    // Compact constructor for validation
+    public CreateOrderCommand {
+        Objects.requireNonNull(customerId, "customerId cannot be null");
+        Objects.requireNonNull(items, "items cannot be null");
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("Order must have at least one item");
+        }
+        items = List.copyOf(items); // Defensive copy for immutability
+    }
+}
+```
+
+### 2. Sealed Classes for Domain Modeling
+```java
+public sealed interface OrderStatus 
+    permits PendingStatus, ConfirmedStatus, ShippedStatus, DeliveredStatus, CancelledStatus {
+    
+    Instant occurredAt();
+}
+
+public record PendingStatus(Instant occurredAt) implements OrderStatus {}
+public record ConfirmedStatus(Instant occurredAt, UserId confirmedBy) implements OrderStatus {}
+```
+
+### 3. Pattern Matching
+```java
+public String processStatus(OrderStatus status) {
+    return switch (status) {
+        case PendingStatus(var time) -> 
+            "Order pending since " + time;
+        case ConfirmedStatus(var time, var user) -> 
+            "Confirmed by " + user + " at " + time;
+        case ShippedStatus(var time, var trackingNumber) -> 
+            "Shipped with tracking: " + trackingNumber;
+        case DeliveredStatus(var time, var signature) -> 
+            "Delivered and signed by " + signature;
+        case CancelledStatus(var time, var reason) -> 
+            "Cancelled: " + reason;
+    };
+}
+```
+
+### 4. Text Blocks for Queries
+```java
+private static final String COMPLEX_QUERY = """
+    SELECT o.id, o.customer_id, o.status, o.created_at,
+           oi.product_id, oi.quantity, oi.price
+    FROM orders o
+    JOIN order_items oi ON o.id = oi.order_id
+    WHERE o.customer_id = :customerId
+      AND o.created_at BETWEEN :startDate AND :endDate
+    ORDER BY o.created_at DESC
+    """;
+```
+
+## Code Style Standards
+
+### 1. Google Java Style Guide Adaptations
+```java
+public class OrderService {  // 4-space indentation
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+    private static final int MAX_RETRY_ATTEMPTS = 3;
+    
+    private final OrderRepository orderRepository;
+    private final PaymentGateway paymentGateway;
+    private final EventPublisher eventPublisher;
+    
+    // Constructor injection only (via @RequiredArgsConstructor)
+    public OrderService(
+            OrderRepository orderRepository,
+            PaymentGateway paymentGateway,
+            EventPublisher eventPublisher) {
+        this.orderRepository = Objects.requireNonNull(orderRepository);
+        this.paymentGateway = Objects.requireNonNull(paymentGateway);
+        this.eventPublisher = Objects.requireNonNull(eventPublisher);
+    }
+    
+    public OrderId createOrder(CreateOrderCommand command) {
+        log.info("Creating order for customer: {}", command.customerId());
+        
+        // Method should be < 20 lines
+        validateCommand(command);
+        
+        var order = Order.create(
+            command.customerId(),
+            command.items(),
+            command.shippingAddress()
+        );
+        
+        var orderId = orderRepository.save(order);
+        
+        eventPublisher.publish(new OrderCreatedEvent(orderId, command.customerId()));
+        
+        return orderId;
+    }
+}
+```
+
+### 2. Method and Class Constraints
+```java
+// Maximum method length: 20 lines
+// If longer, extract to private methods
+public void processOrder(OrderId orderId) {
+    var order = findOrder(orderId);
+    validateOrder(order);
+    calculatePricing(order);
+    applyDiscounts(order);
+    finalizeOrder(order);
+}
+
+// Maximum class length: 200 lines
+// If longer, consider splitting responsibilities
+```
+
+### 3. Complexity Rules
+```java
+// Cyclomatic complexity must be < 10
+// BAD ❌
+public void complexMethod(Status status, Type type, boolean flag1, boolean flag2) {
+    if (status == Status.ACTIVE) {
+        if (type == Type.PREMIUM) {
+            if (flag1) {
+                if (flag2) {
+                    // Deep nesting = high complexity
+                }
+            }
+        }
+    }
+}
+
+// GOOD ✅ - Use early returns and extract methods
+public void simpleMethod(Status status, Type type, Flags flags) {
+    if (status != Status.ACTIVE) return;
+    
+    switch (type) {
+        case PREMIUM -> processPremium(flags);
+        case STANDARD -> processStandard(flags);
+        default -> processDefault(flags);
+    }
+}
+```
+
+### 4. Constructor Parameters
+```java
+// Maximum 5 constructor parameters
+// BAD ❌
+public Order(ID id, Customer customer, List<Item> items, 
+             Address address, PaymentMethod payment, 
+             ShippingMethod shipping, Discount discount) { }
+
+// GOOD ✅ - Use Builder pattern
+@Builder
+public record CreateOrderRequest(
+    CustomerId customerId,
+    List<OrderItem> items,
+    ShippingDetails shipping,
+    PaymentDetails payment,
+    Optional<DiscountCode> discountCode
+) { }
+```
+
+## Immutability Guidelines
+
+### 1. Default to Immutable
+```java
+// Use final for fields
+public class Order {
+    private final OrderId id;
+    private final CustomerId customerId;
+    private final List<OrderItem> items;  // Use immutable collections
+    
+    public Order(OrderId id, CustomerId customerId, List<OrderItem> items) {
+        this.id = Objects.requireNonNull(id);
+        this.customerId = Objects.requireNonNull(customerId);
+        this.items = List.copyOf(items);  // Defensive copy
+    }
+    
+    // Return immutable views
+    public List<OrderItem> getItems() {
+        return Collections.unmodifiableList(items);
+    }
+}
+```
+
+### 2. Builder Pattern for Complex Objects
+```java
+@Builder(toBuilder = true)
+@Value
+public class SearchCriteria {
+    String keyword;
+    @Singular List<String> categories;
+    @Builder.Default
+    LocalDate fromDate = LocalDate.now().minusMonths(1);
+    LocalDate toDate;
+    @Builder.Default
+    int maxResults = 100;
+    
+    // Builder validates in build() method
+    public static class SearchCriteriaBuilder {
+        public SearchCriteria build() {
+            if (maxResults > 1000) {
+                throw new IllegalArgumentException("maxResults cannot exceed 1000");
+            }
+            return new SearchCriteria(keyword, categories, fromDate, toDate, maxResults);
+        }
+    }
+}
+```
+
+## Logging Standards
+
+### 1. Structured Logging with Context
+```java
+@Slf4j
+public class PaymentService {
+    
+    public PaymentResult processPayment(PaymentRequest request) {
+        log.info("Processing payment for order: {}, amount: {}, method: {}", 
+                 request.orderId(), request.amount(), request.method());
+        
+        try {
+            var result = paymentGateway.charge(request);
+            log.info("Payment successful for order: {}, transactionId: {}", 
+                     request.orderId(), result.transactionId());
+            return result;
+            
+        } catch (PaymentException e) {
+            log.error("Payment failed for order: {}, reason: {}", 
+                      request.orderId(), e.getMessage(), e);
+            throw new PaymentProcessingException(request.orderId(), e);
+        }
+    }
+}
+```
+
+### 2. Log Levels
+- **ERROR**: System failures, unrecoverable errors
+- **WARN**: Recoverable issues, degraded performance
+- **INFO**: Business events, state changes
+- **DEBUG**: Detailed flow, intermediate values (dev only)
+- **TRACE**: Very detailed debugging (never in production)
+
+## Code Smell Detection
+
+### Common Code Smells to Avoid
+1. **Long Methods** (> 20 lines)
+2. **Large Classes** (> 200 lines)
+3. **Long Parameter Lists** (> 5 parameters)
+4. **Primitive Obsession** (use Value Objects)
+5. **Feature Envy** (method uses another class more than its own)
+6. **Data Clumps** (group related parameters)
+7. **Inappropriate Intimacy** (classes know too much about each other)
+8. **Middle Man** (class only delegates)
+9. **Message Chains** (a.getB().getC().getD())
+10. **Duplicate Code** (violates DRY)
+
+## Quality Metrics Thresholds
+- Line Coverage: ≥ 80%
+- Branch Coverage: ≥ 75%
+- Cyclomatic Complexity: < 10
+- Cognitive Complexity: < 15
+- Duplicated Lines: < 3%
+- Code Smells: 0 critical, < 5 major
+- Technical Debt Ratio: < 5%
+- Maintainability Rating: A
+
+## Static Analysis Tools Configuration
+```xml
+<!-- SpotBugs -->
+<plugin>
+    <groupId>com.github.spotbugs</groupId>
+    <artifactId>spotbugs-maven-plugin</artifactId>
+    <configuration>
+        <effort>Max</effort>
+        <threshold>Low</threshold>
+        <failOnError>true</failOnError>
+    </configuration>
+</plugin>
+
+<!-- PMD -->
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-pmd-plugin</artifactId>
+    <configuration>
+        <rulesets>
+            <ruleset>/category/java/bestpractices.xml</ruleset>
+            <ruleset>/category/java/codestyle.xml</ruleset>
+        </rulesets>
+    </configuration>
+</plugin>
+```

@@ -1,0 +1,200 @@
+---
+description: Development Workflow Rules
+alwaysApply: false
+---
+# Development Workflow Rules
+
+## Sprint Planning & Execution
+
+### 1. Feature Breakdown Process
+```markdown
+## Feature: [Name]
+### User Story
+As a [role], I want [feature] so that [benefit]
+
+### Acceptance Criteria
+- [ ] Criterion 1
+- [ ] Criterion 2
+
+### Technical Tasks
+1. Define API contract
+2. Define database schema
+3. Write integration tests
+4. Implement domain logic
+5. Implement use cases
+6. Implement adapters
+7. Write documentation
+```
+
+### 2. Development Sequence
+```mermaid
+graph LR
+    A[API Contract] --> B[DB Schema]
+    B --> C[Test Plan]
+    C --> D[Domain Model]
+    D --> E[Use Cases]
+    E --> F[Adapters]
+    F --> G[Integration]
+    G --> H[Documentation]
+```
+
+### 3. Sprint Status Template
+```markdown
+# Sprint Status - [Sprint Name/Number]
+**Duration**: [Start] - [End]
+**Goal**: [Sprint Goal]
+
+## Completed ✅
+- [x] Task 1 - [Brief description]
+- [x] Task 2 - [Brief description]
+
+## In Progress 🚧
+- [ ] Task 3 - [Assignee] - [Status: 60%]
+- [ ] Task 4 - [Assignee] - [Status: 30%]
+
+## Blocked 🚫
+- [ ] Task 5 - [Blocker description] - [Action needed]
+
+## Code Quality Metrics
+- Coverage: 85%
+- Technical Debt: 2h
+- Code Smells: 3
+
+## Next Actions
+1. Action item 1
+2. Action item 2
+```
+
+### 4. Backlog Management
+```markdown
+# Product Backlog
+
+## Ready for Development 🟢
+### Feature 1: [Name]
+**Priority**: High
+**Estimation**: 5 points
+**Requirements**: Complete
+**API Contract**: Defined
+**DB Schema**: Defined
+
+## In Refinement 🟡
+### Feature 2: [Name]
+**Priority**: Medium
+**Estimation**: TBD
+**Open Questions**:
+- Question 1
+- Question 2
+
+## Technical Debt 🔧
+### TD-001: Refactor [Component]
+**Impact**: Performance
+**Effort**: 3 points
+**Risk**: Low
+
+## Improvements 💡
+### IMP-001: Add caching layer
+**Benefit**: 50% response time reduction
+**Effort**: 8 points
+```
+
+## Development Flow Rules
+
+### 1. Before Starting Any Task
+```
+ASK: "What is the API contract for this feature?"
+ASK: "What is the database schema for this feature?"
+CONFIRM: All dependencies are defined
+PRESENT: Test plan for approval
+```
+
+### 2. During Development
+```
+FOLLOW: TDD cycle (Red-Green-Refactor)
+UPDATE: Tests first, then implementation
+COMMIT: Small, atomic commits with clear messages
+LOG: Context-rich messages with relevant IDs
+```
+
+### 3. After Each Stage
+```
+RUN: mvn clean verify
+CHECK: Code coverage report
+ANALYZE: SonarQube results
+UPDATE: progress/sprint-status.md
+LOG: Technical debt if any
+COMMIT: Documentation updates
+```
+
+### 4. Definition of Done
+- [ ] Code complete and reviewed
+- [ ] Unit tests written and passing (≥80% coverage)
+- [ ] Integration tests written and passing
+- [ ] API documentation updated
+- [ ] No critical code smells
+- [ ] Performance requirements met
+- [ ] Security scan passed
+- [ ] Documentation updated
+- [ ] Sprint status updated
+
+## Git Workflow
+
+### Branch Strategy
+```
+main
+  ├── develop
+  │   ├── feature/JIRA-123-reservation-api
+  │   ├── feature/JIRA-124-payment-integration
+  │   └── bugfix/JIRA-125-validation-error
+  └── release/v1.2.0
+```
+
+### Commit Message Format
+```
+type(scope): subject
+
+body
+
+footer
+```
+
+Types: feat, fix, docs, style, refactor, test, chore
+
+Example:
+```
+feat(reservation): add slot availability check
+
+- Implemented availability validation
+- Added unit tests for edge cases
+- Updated API documentation
+
+Closes: JIRA-123
+```
+
+## Quality Gates
+
+### Stage Gates
+1. **Planning Gate**: Contracts defined
+2. **Development Gate**: Tests written
+3. **Integration Gate**: All tests pass
+4. **Release Gate**: Quality metrics met
+
+### Metrics Thresholds
+- Code Coverage: ≥ 80%
+- Cyclomatic Complexity: ≤ 10
+- Technical Debt Ratio: < 5%
+- Duplicated Lines: < 3%
+- Code Smells: 0 critical, < 5 major
+
+## Continuous Improvement
+
+### Retrospective Actions
+- Document lessons learned
+- Update rules based on findings
+- Automate repetitive tasks
+- Improve tooling and processes
+
+### Technical Debt Management
+- Log all debt with context
+- Prioritize by impact/effort
+- Allocate 20% sprint capacity
+- Track debt reduction metrics

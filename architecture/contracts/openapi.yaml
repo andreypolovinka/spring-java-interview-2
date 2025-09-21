@@ -1,0 +1,465 @@
+openapi: 3.0.3
+info:
+  title: Car Rental System API
+  version: 1.0.0
+  description: |
+    Simple car rental reservation system API.
+    
+    Supports availability checking and reservation management for three car types:
+    SEDAN, SUV, and VAN.
+    
+    Key Features:
+    - Check car availability for date ranges
+    - Create new reservations
+    - View and cancel existing reservations
+    - Simple inventory management
+    
+  contact:
+    name: Development Team
+    email: dev@carrental.com
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development server
+
+paths:
+  /cars/availability:
+    get:
+      summary: Check car availability
+      description: |
+        Check availability of cars for a specific type and date range.
+        
+        Returns the number of available cars considering existing active reservations.
+        Uses interval overlap detection to ensure accurate availability counting.
+      operationId: checkAvailability
+      tags:
+        - Car Availability
+      parameters:
+        - name: carType
+          in: query
+          required: true
+          description: Type of car to check availability for
+          schema:
+            $ref: '#/components/schemas/CarType'
+        - name: startDate
+          in: query
+          required: true
+          description: Start date and time for the reservation period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+          example: "2025-01-15T10:00:00"
+        - name: endDate
+          in: query
+          required: true
+          description: End date and time for the reservation period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+          example: "2025-01-17T10:00:00"
+      responses:
+        '200':
+          description: Availability information retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_date_range:
+                  summary: Invalid date range
+                  value:
+                    type: "validation_error"
+                    title: "Invalid Date Range"
+                    status: 400
+                    detail: "End date must be after start date"
+                    timestamp: "2025-01-15T10:30:00Z"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /reservations:
+    post:
+      summary: Create a new reservation
+      description: |
+        Create a new car reservation for the specified type and date range.
+        
+        The system will validate:
+        - Date range (end > start)
+        - Car availability for the entire period
+        - No overbooking occurs
+        
+        Returns 409 Conflict if no cars are available for the requested period.
+      operationId: createReservation
+      tags:
+        - Reservations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservationRequest'
+      responses:
+        '201':
+          description: Reservation created successfully
+          headers:
+            Location:
+              description: URL of the created reservation
+              schema:
+                type: string
+                format: uri
+              example: "/api/v1/reservations/123"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: No cars available for the requested period
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                no_availability:
+                  summary: No cars available
+                  value:
+                    type: "conflict_error"
+                    title: "No Cars Available"
+                    status: 409
+                    detail: "No SEDAN cars available for the period 2025-01-15T10:00:00 to 2025-01-17T10:00:00"
+                    timestamp: "2025-01-15T10:30:00Z"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      summary: List all reservations
+      description: |
+        Retrieve a list of all reservations in the system.
+        
+        Optionally filter by reservation status.
+        Results are sorted by creation date (newest first).
+      operationId: listReservations
+      tags:
+        - Reservations
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter reservations by status
+          schema:
+            $ref: '#/components/schemas/ReservationStatus'
+      responses:
+        '200':
+          description: List of reservations retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReservationResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /reservations/{id}:
+    get:
+      summary: Get reservation details
+      description: Retrieve detailed information about a specific reservation by ID.
+      operationId: getReservation
+      tags:
+        - Reservations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique identifier of the reservation
+          schema:
+            type: integer
+            format: int64
+          example: 123
+      responses:
+        '200':
+          description: Reservation details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponse'
+        '404':
+          description: Reservation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                not_found:
+                  summary: Reservation not found
+                  value:
+                    type: "not_found_error"
+                    title: "Reservation Not Found"
+                    status: 404
+                    detail: "Reservation with ID 123 does not exist"
+                    timestamp: "2025-01-15T10:30:00Z"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /reservations/{id}/cancel:
+    put:
+      summary: Cancel a reservation
+      description: |
+        Cancel an existing reservation by changing its status to INACTIVE.
+        
+        Only ACTIVE reservations can be cancelled.
+        Returns 409 Conflict if trying to cancel an already INACTIVE reservation.
+      operationId: cancelReservation
+      tags:
+        - Reservations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique identifier of the reservation to cancel
+          schema:
+            type: integer
+            format: int64
+          example: 123
+      responses:
+        '200':
+          description: Reservation cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponse'
+        '404':
+          description: Reservation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Reservation cannot be cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                already_cancelled:
+                  summary: Already cancelled
+                  value:
+                    type: "conflict_error"
+                    title: "Reservation Already Cancelled"
+                    status: 409
+                    detail: "Reservation with ID 123 is already INACTIVE and cannot be cancelled"
+                    timestamp: "2025-01-15T10:30:00Z"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    CarType:
+      type: string
+      enum:
+        - SEDAN
+        - SUV
+        - VAN
+      description: Type of car available for rental
+
+    ReservationStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - INACTIVE
+      description: Status of a reservation
+
+    AvailabilityResponse:
+      type: object
+      required:
+        - carType
+        - startDateTime
+        - endDateTime
+        - availableCount
+        - totalCount
+      properties:
+        carType:
+          $ref: '#/components/schemas/CarType'
+        startDateTime:
+          type: string
+          format: date-time
+          description: Start of the requested period
+          example: "2025-01-15T10:00:00"
+        endDateTime:
+          type: string
+          format: date-time
+          description: End of the requested period
+          example: "2025-01-17T10:00:00"
+        availableCount:
+          type: integer
+          minimum: 0
+          description: Number of cars available for the specified period
+          example: 3
+        totalCount:
+          type: integer
+          minimum: 0
+          description: Total number of cars of this type in inventory
+          example: 5
+
+    CreateReservationRequest:
+      type: object
+      required:
+        - carType
+        - customerName
+        - startDateTime
+        - endDateTime
+      properties:
+        carType:
+          $ref: '#/components/schemas/CarType'
+        customerName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Name of the customer making the reservation
+          example: "John Doe"
+        startDateTime:
+          type: string
+          format: date-time
+          description: Start date and time of the reservation
+          example: "2025-01-15T10:00:00"
+        endDateTime:
+          type: string
+          format: date-time
+          description: End date and time of the reservation
+          example: "2025-01-17T10:00:00"
+
+    ReservationResponse:
+      type: object
+      required:
+        - id
+        - carType
+        - customerName
+        - startDateTime
+        - endDateTime
+        - status
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier of the reservation
+          example: 123
+        carType:
+          $ref: '#/components/schemas/CarType'
+        customerName:
+          type: string
+          description: Name of the customer
+          example: "John Doe"
+        startDateTime:
+          type: string
+          format: date-time
+          description: Start date and time of the reservation
+          example: "2025-01-15T10:00:00"
+        endDateTime:
+          type: string
+          format: date-time
+          description: End date and time of the reservation
+          example: "2025-01-17T10:00:00"
+        status:
+          $ref: '#/components/schemas/ReservationStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: When the reservation was created
+          example: "2025-01-14T14:30:00Z"
+
+    ErrorResponse:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - timestamp
+      properties:
+        type:
+          type: string
+          description: Error category identifier
+          example: "validation_error"
+        title:
+          type: string
+          description: Short, human-readable summary of the error
+          example: "Validation Failed"
+        status:
+          type: integer
+          description: HTTP status code
+          example: 400
+        detail:
+          type: string
+          description: Detailed error message
+          example: "End date must be after start date"
+        timestamp:
+          type: string
+          format: date-time
+          description: When the error occurred
+          example: "2025-01-15T10:30:00Z"
+        errors:
+          type: array
+          description: Field-level validation errors (optional)
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+          description: Name of the field that failed validation
+          example: "customerName"
+        message:
+          type: string
+          description: Validation error message for this field
+          example: "Customer name cannot be empty"
+        rejectedValue:
+          description: The value that was rejected (optional)
+          example: ""
+
+tags:
+  - name: Car Availability
+    description: Operations for checking car availability
+  - name: Reservations
+    description: Operations for managing reservations

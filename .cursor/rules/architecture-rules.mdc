@@ -1,0 +1,143 @@
+---
+description: Architecture Rules - Clean Hexagonal Architecture
+globs: ["**/*"]
+alwaysApply: false
+convertedAt: "2025-09-21T06:02:43.375172Z"
+---
+# Architecture Rules - Clean Hexagonal Architecture
+
+## Core Architecture Principles
+
+### 1. Hexagonal Architecture Structure
+```
+src/main/java/com/company/project/
+├── domain/           # Core business logic (no dependencies)
+│   ├── model/       # Domain entities, value objects
+│   ├── port/        # Interfaces (in/out ports)
+│   │   ├── in/      # Use case interfaces
+│   │   └── out/     # Repository/external service interfaces
+│   └── service/     # Domain services
+├── application/      # Use cases implementation
+│   ├── usecase/     # Business use cases
+│   └── service/     # Application services
+├── infrastructure/   # External adapters
+│   ├── adapter/
+│   │   ├── in/      # REST controllers, GraphQL, Message listeners
+│   │   └── out/     # Database, external APIs, message publishers
+│   └── config/      # Spring configurations
+└── common/          # Shared utilities (minimal)
+```
+
+### 2. Dependency Rules
+- **Domain layer**: ZERO external dependencies
+- **Application layer**: Depends only on Domain
+- **Infrastructure layer**: Depends on Domain and Application
+- **Dependencies point inward**: Outer layers depend on inner layers, never reverse
+
+### 3. Domain Model Rules
+```java
+// Domain Entity Example
+@Value
+@Builder
+public class Reservation {
+    ReservationId id;
+    CustomerId customerId;
+    SlotId slotId;
+    CarType carType;
+    ReservationStatus status;
+    Instant createdAt;
+    
+    // Business logic only
+    public void confirm() {
+        // validation and state change
+    }
+}
+```
+
+### 4. Port Definitions
+```java
+// Input Port (Use Case Interface)
+public interface MakeReservationUseCase {
+    ReservationId execute(MakeReservationCommand command);
+}
+
+// Output Port (Repository Interface)
+public interface ReservationRepository {
+    Optional<Reservation> findById(ReservationId id);
+    ReservationId save(Reservation reservation);
+}
+```
+
+### 5. Use Case Implementation
+```java
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class MakeReservationService implements MakeReservationUseCase {
+    private final ReservationRepository reservationRepository;
+    private final SlotAvailabilityPort slotAvailability;
+    
+    @Override
+    @Transactional
+    public ReservationId execute(MakeReservationCommand command) {
+        log.info("Making reservation for customer: {}, slot: {}", 
+                 command.customerId(), command.slotId());
+        // Implementation
+    }
+}
+```
+
+### 6. Adapter Rules
+```java
+// REST Adapter
+@RestController
+@RequestMapping("/api/v1/reservations")
+@RequiredArgsConstructor
+@Slf4j
+public class ReservationController {
+    private final MakeReservationUseCase makeReservation;
+    
+    @PostMapping
+    public ResponseEntity<ReservationResponse> create(
+            @Valid @RequestBody CreateReservationRequest request) {
+        // Map to domain command
+        // Execute use case
+        // Map to response
+    }
+}
+```
+
+## Architecture Decisions
+
+### When to Create New Bounded Contexts
+- Different business capabilities
+- Different data consistency requirements
+- Different team ownership
+- Different deployment cycles
+
+### Service Granularity
+- One use case = one service class
+- Group related use cases in same package
+- Avoid "Manager" or "Helper" classes
+
+### Data Transfer Rules
+- Use Commands for input (immutable)
+- Use distinct DTOs for each layer
+- Map at adapter boundaries
+- Never expose domain entities directly
+
+## Anti-Patterns to Avoid
+- ❌ Anemic domain models
+- ❌ Business logic in controllers
+- ❌ Database entities as domain models
+- ❌ Circular dependencies
+- ❌ God classes/services
+- ❌ Direct infrastructure calls from domain
+
+## Architecture Validation Checklist
+- [ ] Domain has no framework dependencies
+- [ ] Use cases are single responsibility
+- [ ] Ports are technology-agnostic
+- [ ] Adapters handle all technical concerns
+- [ ] Clear separation of concerns
+- [ ] Dependencies point inward only

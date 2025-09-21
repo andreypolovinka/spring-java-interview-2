@@ -1,0 +1,464 @@
+---
+description: Documentation Rules - Comprehensive Documentation Standards
+alwaysApply: false
+---
+# Documentation Rules - Comprehensive Documentation Standards
+
+## Documentation Structure
+
+### 1. Project Documentation Hierarchy
+```
+project/
+├── README.md                 # Project overview and quickstart
+├── CONTRIBUTING.md          # Contribution guidelines
+├── CHANGELOG.md            # Version history
+├── architecture/
+│   ├── README.md           # Architecture overview
+│   ├── decisions/          # ADRs (Architecture Decision Records)
+│   │   ├── ADR-001-hexagonal-architecture.md
+│   │   └── ADR-002-database-choice.md
+│   ├── diagrams/           # C4 model diagrams
+│   │   ├── context.puml
+│   │   ├── container.puml
+│   │   └── component.puml
+│   └── contracts/          # API and data contracts
+│       ├── openapi.yaml
+│       └── events.json
+├── docs/
+│   ├── api/               # API documentation
+│   ├── database/          # Database documentation
+│   ├── deployment/        # Deployment guides
+│   └── development/       # Development guides
+├── progress/
+│   ├── sprint-status.md   # Current sprint status
+│   └── backlog.md         # Product and technical backlog
+```
+
+## Code Documentation Standards
+
+### 1. Class Documentation
+```java
+/**
+ * Manages resource lifecycle and business operations.
+ * 
+ * <p>This service implements the core business logic for resource management,
+ * including creation, validation, and status transitions. It serves as the
+ * primary entry point for resource-related use cases.</p>
+ * 
+ * <p>Thread-safety: This class is thread-safe through immutable state
+ * and synchronized repository access.</p>
+ * 
+ * @since 1.0.0
+ * @see ResourceRepository
+ * @see ResourceValidator
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class ResourceService implements ResourceUseCase {
+```
+
+### 2. Method Documentation
+```java
+/**
+ * Creates a new resource with the specified details.
+ * 
+ * <p>This method validates the input, checks for duplicates,
+ * creates the resource, and publishes a creation event.</p>
+ * 
+ * <pre>{@code
+ * var command = CreateResourceCommand.builder()
+ *     .name("Resource Name")
+ *     .type(ResourceType.STANDARD)
+ *     .build();
+ * var resourceId = service.createResource(command);
+ * }</pre>
+ * 
+ * @param command the creation command containing resource details
+ * @return the ID of the created resource
+ * @throws ValidationException if the command fails validation
+ * @throws DuplicateResourceException if a resource with the same key exists
+ * @throws DataAccessException if database operation fails
+ */
+public ResourceId createResource(CreateResourceCommand command) {
+    log.info("Creating resource: {}", command.name());
+    // Implementation
+}
+```
+
+### 3. Complex Logic Documentation
+```java
+/**
+ * Calculates resource availability based on current allocations.
+ * 
+ * Algorithm:
+ * 1. Fetch all active allocations for the time period
+ * 2. Group allocations by time slot
+ * 3. Calculate remaining capacity per slot
+ * 4. Apply business rules for minimum availability
+ * 
+ * Time Complexity: O(n log n) where n is number of allocations
+ * Space Complexity: O(n) for storing grouped allocations
+ */
+private AvailabilityResult calculateAvailability(
+        ResourceId resourceId, 
+        TimeRange timeRange) {
+    // Implementation with inline comments for complex parts
+}
+```
+
+## Architecture Decision Records (ADRs)
+
+### ADR Template
+```markdown
+# ADR-{number}: {title}
+
+## Status
+{Proposed | Accepted | Rejected | Deprecated | Superseded by ADR-XXX}
+
+## Context
+What is the issue that we're seeing that is motivating this decision?
+
+## Decision
+What is the change that we're proposing and/or doing?
+
+## Consequences
+What becomes easier or more difficult to do because of this change?
+
+### Positive
+- Benefit 1
+- Benefit 2
+
+### Negative
+- Drawback 1
+- Drawback 2
+
+## Alternatives Considered
+1. Alternative A: Description and why rejected
+2. Alternative B: Description and why rejected
+```
+
+## API Documentation
+
+### 1. OpenAPI Documentation
+```yaml
+paths:
+  /resources/{id}:
+    get:
+      summary: Retrieve a specific resource
+      description: |
+        Returns detailed information about a resource including its
+        current status, metadata, and related entities.
+        
+        ## Response Codes
+        - `200`: Resource found and returned
+        - `404`: Resource not found
+        - `403`: Insufficient permissions
+        
+        ## Rate Limiting
+        This endpoint is rate-limited to 100 requests per minute.
+      operationId: getResource
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique identifier of the resource
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174000"
+```
+
+### 2. REST Endpoint Documentation
+```java
+@Operation(
+    summary = "Create a new resource",
+    description = """
+        Creates a new resource with the provided details.
+        
+        ## Validation Rules
+        - Name must be unique within the account
+        - Type must be one of: STANDARD, PREMIUM, ENTERPRISE
+        - Metadata must be valid JSON if provided
+        
+        ## Side Effects
+        - Sends ResourceCreated event to message queue
+        - Triggers async validation workflow
+        - Updates account quota
+        """
+)
+@ApiResponses(value = {
+    @ApiResponse(
+        responseCode = "201",
+        description = "Resource successfully created",
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = ResourceResponse.class),
+            examples = @ExampleObject(value = """
+                {
+                    "id": "123e4567-e89b-12d3-a456-426614174000",
+                    "name": "Production Database",
+                    "type": "PREMIUM",
+                    "status": "PROVISIONING",
+                    "createdAt": "2024-01-15T10:30:00Z"
+                }
+                """)
+        )
+    ),
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid request data",
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = ErrorResponse.class)
+        )
+    )
+})
+@PostMapping
+public ResponseEntity<ResourceResponse> create(
+        @RequestBody @Valid CreateResourceRequest request) {
+```
+
+## Database Documentation
+
+### 1. Table Documentation
+```sql
+-- Table: resources
+-- Purpose: Stores core resource information and status
+-- 
+-- Columns:
+--   id: UUID primary key, auto-generated
+--   external_id: Business identifier, must be unique
+--   name: Display name, max 255 chars
+--   status: Current status (ACTIVE, PENDING, SUSPENDED, TERMINATED)
+--   metadata: JSONB field for flexible attributes
+--   version: Optimistic locking version
+--   created_at: Record creation timestamp
+--   updated_at: Last modification timestamp
+--
+-- Indexes:
+--   idx_resources_external_id: Unique index for business key lookups
+--   idx_resources_status: For filtering by status
+--   idx_resources_created_at: For time-based queries
+--
+-- Triggers:
+--   update_updated_at: Auto-updates updated_at on modification
+```
+
+### 2. Migration Documentation
+```xml
+<!-- 
+  Migration: Add metadata column to resources table
+  Author: john.doe
+  Date: 2024-01-15
+  Ticket: JIRA-123
+  
+  Purpose: 
+  Adds JSONB metadata column to support flexible resource attributes
+  without schema changes.
+  
+  Rollback Strategy:
+  Can be safely rolled back by dropping the column. No data dependencies.
+  
+  Performance Impact:
+  Minimal - JSONB columns have efficient storage and indexing.
+  GIN index will be added in separate migration after data population.
+-->
+<changeSet id="005-add-metadata-column" author="john.doe">
+```
+
+## README Template
+
+### Project README.md
+```markdown
+# Project Name
+
+## Overview
+Brief description of what the project does and its purpose.
+
+## Quick Start
+```bash
+# Clone the repository
+git clone https://github.com/org/project.git
+
+# Install dependencies
+./mvnw clean install
+
+# Run tests
+./mvnw test
+
+# Start the application
+./mvnw spring-boot:run
+```
+
+## Architecture
+This project follows Hexagonal Architecture principles. See [Architecture Documentation](./architecture/README.md) for details.
+
+## API Documentation
+- [OpenAPI Specification](./architecture/contracts/openapi.yaml)
+- [Postman Collection](./docs/api/postman-collection.json)
+- Live documentation available at: http://localhost:8080/swagger-ui.html
+
+## Development
+
+### Prerequisites
+- Java 17+
+- PostgreSQL 15+
+- Maven 3.8+
+
+### Setup
+1. Install PostgreSQL and create database
+2. Configure application properties
+3. Run Liquibase migrations
+4. Generate JOOQ classes
+
+### Testing
+```bash
+# Unit tests
+./mvnw test
+
+# Integration tests
+./mvnw test -Pintegration
+
+# All tests with coverage
+./mvnw clean verify
+```
+
+## Deployment
+See [Deployment Guide](./docs/deployment/README.md)
+
+## Contributing
+Please read [CONTRIBUTING.md](./CONTRIBUTING.md) for our process.
+
+## License
+This project is licensed under the MIT License.
+```
+
+## Sprint Documentation
+
+### sprint-status.md Template
+```markdown
+# Sprint Status - Sprint 2024-W03
+
+**Duration**: 2024-01-15 to 2024-01-26
+**Sprint Goal**: Implement core resource management functionality
+
+## 🎯 Sprint Goals
+1. Complete resource CRUD operations
+2. Implement validation framework
+3. Setup CI/CD pipeline
+
+## ✅ Completed (Definition of Done met)
+- [x] API contract definition - OpenAPI spec approved
+- [x] Database schema design - All tables created
+- [x] Resource entity implementation - 95% test coverage
+
+## 🚧 In Progress
+### JIRA-123: Resource validation
+- **Assignee**: John Doe
+- **Progress**: 70%
+- **Remaining**: Unit tests for edge cases
+- **Blockers**: None
+
+## 🚫 Blocked
+### JIRA-456: External service integration
+- **Blocker**: Awaiting API credentials from vendor
+- **Impact**: 2 day delay expected
+- **Mitigation**: Working on mock implementation
+
+## 📊 Metrics
+- **Velocity**: 21/34 points completed
+- **Test Coverage**: 87%
+- **Technical Debt**: 4 hours
+- **Code Smells**: 2 minor
+
+## 📝 Decisions Made
+1. Use JSONB for metadata storage
+2. Implement soft delete pattern
+3. Add request ID for tracing
+
+## 🔄 Next Sprint Preparation
+- [ ] Backlog refinement session scheduled
+- [ ] Technical debt items prioritized
+- [ ] Dependencies identified
+
+## 🚀 Demo Items
+1. Resource creation flow
+2. Validation error handling
+3. API documentation
+```
+
+### backlog.md Template
+```markdown
+# Product Backlog
+
+## 🚀 Ready for Development
+### FEAT-001: Advanced Search
+**Priority**: High | **Points**: 8
+**Acceptance Criteria**:
+- [ ] Full-text search across all fields
+- [ ] Filter by multiple criteria
+- [ ] Sort by any field
+**API Contract**: ✅ Defined
+**DB Schema**: ✅ Defined
+**Dependencies**: None
+
+## 🔄 In Refinement
+### FEAT-002: Bulk Operations
+**Priority**: Medium | **Points**: TBD
+**Open Questions**:
+- Maximum batch size?
+- Transactional behavior?
+- Error handling strategy?
+
+## 🏗️ Technical Debt
+### TD-001: Refactor Repository Layer
+**Impact**: Maintainability
+**Effort**: 5 points
+**Description**: Extract common repository pattern
+**Risk**: Low
+
+### TD-002: Improve Error Messages
+**Impact**: User Experience
+**Effort**: 3 points
+**Description**: Standardize error response format
+
+## 💡 Improvements
+### IMP-001: Add Caching Layer
+**Benefit**: 50% latency reduction
+**Effort**: 8 points
+**Approach**: Redis for frequently accessed data
+
+## 🐛 Bugs
+### BUG-001: Validation Not Triggered
+**Severity**: High
+**Environment**: Production
+**Steps to Reproduce**:
+1. Create resource without name
+2. Request succeeds incorrectly
+```
+
+## Documentation Quality Checklist
+
+### Code Documentation
+- [ ] All public classes have Javadoc
+- [ ] All public methods have Javadoc
+- [ ] Complex algorithms documented
+- [ ] Examples provided where helpful
+- [ ] Thread-safety documented
+- [ ] Performance characteristics noted
+
+### API Documentation
+- [ ] All endpoints documented in OpenAPI
+- [ ] Request/response examples provided
+- [ ] Error responses documented
+- [ ] Rate limits specified
+- [ ] Authentication requirements clear
+
+### Project Documentation
+- [ ] README is current and complete
+- [ ] Setup instructions tested
+- [ ] Architecture diagrams updated
+- [ ] ADRs for significant decisions
+- [ ] Sprint status current
+- [ ] Backlog prioritized

@@ -1,0 +1,130 @@
+---
+description: Cursor AI Rules Router for Java Solutions Architecture
+globs: ["**/*"]
+alwaysApply: true
+convertedAt: "2025-09-21T06:02:43.375888Z"
+---
+# Cursor AI Rules Router for Java Solutions Architecture
+
+## Project Standards
+- Java 17+ (LTS) with modern features (Records, Pattern Matching, Text Blocks)
+- Spring Boot 3.x for applications
+- Maven or Gradle (Kotlin DSL preferred)
+- Clean Architecture (Hexagonal/Ports & Adapters)
+- TDD with minimum 80% code coverage
+- API-First Development
+- Database Schema-First approach
+
+## Active Rule Sets
+Load rules from `.cursor/rules/` directory in this order:
+
+1. **architecture-rules.md** - Clean Architecture principles
+2. **development-workflow.md** - Development process and planning
+3. **testing-rules.md** - TDD and testing standards
+4. **code-quality-rules.md** - Code standards and conventions
+5. **api-design-rules.md** - API contract-first development
+6. **database-rules.md** - Database schema-first approach
+7. **documentation-rules.md** - Documentation standards
+8. **external-services-rules.md** - External interactions guidelines
+
+## Core Principles
+
+### 1. Contract-First Development
+- **ALWAYS** define API contracts (OpenAPI 3.0) before implementation
+- **ALWAYS** define database schema before entity creation
+- Apply YAGNI (You Aren't Gonna Need It) rigorously
+- No speculative generalization
+
+### 2. Development Workflow
+- Feature-based development sprints
+- Update `progress/sprint-status.md` and `progress/backlog.md` after each stage
+- Document technical debt in dedicated sections
+- Architecture changes must be reflected in `architecture/` directory
+
+### 3. Quality Gates
+After each development stage:
+- Run all tests
+- Check code coverage (minimum 80%)
+- Analyze code smells (SonarQube metrics)
+- Verify all acceptance criteria
+- Update documentation
+
+### 4. User Interaction Protocol
+- **NEVER** make major assumptions without user approval
+- **ALWAYS** present test plans before implementation
+- **ALWAYS** explain library version changes with impact analysis
+- **NEVER** start servers or databases without explicit permission
+
+### 5. Code Organization
+Class member ordering:
+1. Static final constants
+2. Static variables
+3. Instance variables
+4. Constructors
+5. Public methods
+6. Protected methods
+7. Package-private methods
+8. Private methods
+
+### 6. Logging Standards
+- Include contextual data (IDs, key parameters)
+- Use structured logging (SLF4J with Logback)
+- Log levels: ERROR (failures), WARN (recoverable issues), INFO (business events), DEBUG (detailed flow)
+- Minimize sensitive data exposure
+
+## Technology Stack
+- **Framework**: Spring Boot 3.x
+- **Build**: Maven/Gradle with Kotlin DSL
+- **Testing**: JUnit 5, Mockito, AssertJ, RestAssured, Testcontainers
+- **API Doc**: OpenAPI 3.0 + SpringDoc
+- **Database**: PostgreSQL/MySQL with Flyway/Liquibase
+- **Code Quality**: SpotBugs, PMD, Checkstyle, SonarQube
+- **Architecture**: Hexagonal (Ports & Adapters)
+
+## File Structure
+```
+project/
+├── .cursor/
+│   └── rules/
+│       ├── architecture-rules.md
+│       ├── development-workflow.md
+│       ├── testing-rules.md
+│       ├── code-quality-rules.md
+│       ├── api-design-rules.md
+│       ├── database-rules.md
+│       ├── documentation-rules.md
+│       └── external-services-rules.md
+├── .cursorrules (this file)
+├── progress/
+│   ├── sprint-status.md
+│   └── backlog.md
+├── architecture/
+│   ├── decisions/
+│   ├── diagrams/
+│   └── contracts/
+└── src/
+```
+
+## Quick Commands Reference
+- Before coding: "Show me the API contract and DB schema for this feature"
+- Before testing: "Present the test plan and expected coverage"
+- After coding: "Run quality checks and update progress/sprint-status.md"
+- For changes: "Analyze impact and get approval for this change"
+
+## Strict Rules
+1. **NO** code without tests
+2. **NO** implementation without contracts
+3. **NO** assumptions without confirmation
+4. **NO** external service interactions without permission
+5. **NO** undocumented technical debt
+
+## Review Checklist
+- [ ] API contract defined and reviewed
+- [ ] Database schema defined and reviewed
+- [ ] Test plan presented and approved
+- [ ] Code follows clean architecture
+- [ ] Tests written first (TDD)
+- [ ] Code coverage ≥ 80%
+- [ ] Documentation updated
+- [ ] Sprint status updated in progress/sprint-status.md
+- [ ] Technical debt logged

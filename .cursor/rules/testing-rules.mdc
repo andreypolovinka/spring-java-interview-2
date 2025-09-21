@@ -1,0 +1,299 @@
+---
+description: Testing Rules - TDD & Quality Assurance
+globs: ["**/*"]
+alwaysApply: false
+convertedAt: "2025-09-21T06:02:43.373205Z"
+---
+# Testing Rules - TDD & Quality Assurance
+
+## Test-Driven Development Process
+
+### 1. TDD Cycle
+```
+1. RED: Write failing test
+2. GREEN: Write minimal code to pass
+3. REFACTOR: Improve code quality
+4. REPEAT: Next test case
+```
+
+### 2. Test Planning Template
+```markdown
+## Test Plan: [Feature Name]
+
+### Unit Tests
+- [ ] Domain Model Tests
+  - Valid state transitions
+  - Business rule validation
+  - Edge cases
+- [ ] Use Case Tests
+  - Happy path
+  - Error scenarios
+  - Boundary conditions
+
+### Integration Tests
+- [ ] API Tests
+  - Valid requests
+  - Invalid requests
+  - Error responses
+- [ ] Database Tests
+  - CRUD operations
+  - Transactions
+  - Constraints
+
+### Coverage Goals
+- Line Coverage: ≥ 80%
+- Branch Coverage: ≥ 75%
+- Mutation Coverage: ≥ 60%
+
+### Test Data
+- Fixtures: [List fixtures needed]
+- Mocks: [List external dependencies to mock]
+```
+
+## Test Structure Standards
+
+### 1. Unit Test Template
+```java
+@DisplayName("Reservation Domain Tests")
+class ReservationTest {
+    
+    @Nested
+    @DisplayName("Given a valid reservation request")
+    class ValidReservation {
+        
+        @Test
+        @DisplayName("When creating reservation, then should set correct status")
+        void shouldCreateReservationWithPendingStatus() {
+            // Given
+            var customerId = new CustomerId(UUID.randomUUID());
+            var slotId = new SlotId(UUID.randomUUID());
+            
+            // When
+            var reservation = Reservation.create(customerId, slotId, CarType.SEDAN);
+            
+            // Then
+            assertThat(reservation)
+                .isNotNull()
+                .satisfies(r -> {
+                    assertThat(r.getStatus()).isEqualTo(ReservationStatus.PENDING);
+                    assertThat(r.getCustomerId()).isEqualTo(customerId);
+                    assertThat(r.getSlotId()).isEqualTo(slotId);
+                });
+        }
+    }
+    
+    @Nested
+    @DisplayName("Given an invalid reservation request")
+    class InvalidReservation {
+        
+        @ParameterizedTest
+        @NullSource
+        @DisplayName("When customer ID is null, then should throw exception")
+        void shouldThrowExceptionForNullCustomerId(CustomerId customerId) {
+            // Given
+            var slotId = new SlotId(UUID.randomUUID());
+            
+            // When/Then
+            assertThatThrownBy(() -> Reservation.create(customerId, slotId, CarType.SEDAN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Customer ID cannot be null");
+        }
+    }
+}
+```
+
+### 2. Integration Test Template
+```java
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@TestContainers
+@DisplayName("Reservation API Integration Tests")
+class ReservationControllerIntegrationTest {
+    
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15")
+            .withDatabaseName("testdb")
+            .withUsername("test")
+            .withPassword("test");
+    
+    @Autowired
+    private MockMvc mockMvc;
+    
+    @Test
+    @DisplayName("POST /api/v1/reservations - Should create reservation successfully")
+    void shouldCreateReservation() throws Exception {
+        // Given
+        var request = """
+            {
+                "customerId": "123e4567-e89b-12d3-a456-426614174000",
+                "slotId": "456e7890-e89b-12d3-a456-426614174000",
+                "carType": "SEDAN"
+            }
+            """;
+        
+        // When & Then
+        mockMvc.perform(post("/api/v1/reservations")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andDo(document("create-reservation",
+                    requestFields(
+                        fieldWithPath("customerId").description("Customer ID"),
+                        fieldWithPath("slotId").description("Slot ID"),
+                        fieldWithPath("carType").description("Type of car")
+                    ),
+                    responseFields(
+                        fieldWithPath("id").description("Reservation ID"),
+                        fieldWithPath("status").description("Reservation status")
+                    )
+                ));
+    }
+}
+```
+
+### 3. Test Utilities
+```java
+public class TestDataBuilder {
+    
+    public static Reservation.ReservationBuilder aReservation() {
+        return Reservation.builder()
+            .id(new ReservationId(UUID.randomUUID()))
+            .customerId(new CustomerId(UUID.randomUUID()))
+            .slotId(new SlotId(UUID.randomUUID()))
+            .carType(CarType.SEDAN)
+            .status(ReservationStatus.PENDING)
+            .createdAt(Instant.now());
+    }
+    
+    public static class ReservationMatcher extends TypeSafeMatcher<Reservation> {
+        // Custom matchers for complex assertions
+    }
+}
+```
+
+## Testing Best Practices
+
+### 1. Test Naming Convention
+```
+should[ExpectedBehavior]When[Condition]
+```
+Examples:
+- `shouldReturnEmptyListWhenNoReservationsExist`
+- `shouldThrowExceptionWhenSlotIsAlreadyBooked`
+
+### 2. Assertion Guidelines
+```java
+// Prefer fluent assertions
+assertThat(result)
+    .isNotNull()
+    .hasSize(3)
+    .extracting(Reservation::getStatus)
+    .containsOnly(ReservationStatus.CONFIRMED);
+
+// Use custom matchers for complex objects
+assertThat(reservation).matches(ReservationMatcher.isPending());
+```
+
+### 3. Mock Guidelines
+```java
+@ExtendWith(MockitoExtension.class)
+class ServiceTest {
+    @Mock
+    private ReservationRepository repository;
+    
+    @InjectMocks
+    private ReservationService service;
+    
+    @Test
+    void shouldCallRepositoryOnce() {
+        // Given
+        when(repository.findById(any())).thenReturn(Optional.of(aReservation().build()));
+        
+        // When
+        service.findReservation(new ReservationId(UUID.randomUUID()));
+        
+        // Then
+        verify(repository, times(1)).findById(any());
+        verifyNoMoreInteractions(repository);
+    }
+}
+```
+
+## Test Categories
+
+### 1. Test Pyramid
+```
+         /\
+        /  \  E2E Tests (5%)
+       /    \
+      /------\ Integration Tests (15%)
+     /        \
+    /----------\ Component Tests (30%)
+   /            \
+  /--------------\ Unit Tests (50%)
+```
+
+### 2. Test Types
+- **Unit Tests**: Fast, isolated, no Spring context
+- **Component Tests**: Single component with mocked dependencies
+- **Integration Tests**: Multiple components, real database
+- **API Tests**: Full request/response cycle
+- **Contract Tests**: Consumer-driven contracts
+- **E2E Tests**: Complete user journey
+
+## Testing Checklist
+
+### Before Committing
+- [ ] All tests pass locally
+- [ ] New tests added for new code
+- [ ] Edge cases covered
+- [ ] Error scenarios tested
+- [ ] Test names are descriptive
+- [ ] No disabled tests (@Disabled)
+- [ ] No hard-coded test data
+- [ ] Proper test isolation
+
+### Coverage Requirements
+- [ ] Line coverage ≥ 80%
+- [ ] Branch coverage ≥ 75%
+- [ ] No untested public methods
+- [ ] Critical paths 100% covered
+- [ ] Error handling tested
+
+## Test Execution Rules
+
+### 1. Local Development
+```bash
+# Run all tests
+mvn clean test
+
+# Run specific test class
+mvn test -Dtest=ReservationServiceTest
+
+# Run with coverage
+mvn clean verify jacoco:report
+
+# Run mutation tests
+mvn pitest:mutationCoverage
+```
+
+### 2. CI/CD Pipeline
+```yaml
+test-stage:
+  - Unit Tests (parallel)
+  - Integration Tests
+  - Coverage Analysis
+  - Mutation Testing
+  - Performance Tests
+  - Security Scan
+```
+
+### 3. Test Data Management
+- Use builders for test objects
+- Avoid shared mutable state
+- Clean up after each test
+- Use transactions for DB tests
+- Mock external services

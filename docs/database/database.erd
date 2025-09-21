@@ -1,0 +1,67 @@
+@startuml database-erd
+!define table(x) class x << (T,#FFAAAA) >>
+!define enum(x) enum x << (E,#AAFFAA) >>
+
+title Car Rental System - Simplified Database Schema
+
+enum(car_type) {
+  SEDAN
+  SUV
+  VAN
+}
+
+enum(reservation_status) {
+  ACTIVE
+  INACTIVE
+}
+
+table(car_inventory) {
+  +id : SERIAL <<PK>>
+  --
+  car_type : VARCHAR(10) <<NOT NULL, UNIQUE>>
+  total_count : INTEGER <<NOT NULL, CHECK >= 0>>
+  created_at : TIMESTAMP <<NOT NULL, DEFAULT NOW()>>
+  updated_at : TIMESTAMP <<NOT NULL, DEFAULT NOW()>>
+}
+
+table(reservations) {
+  +id : SERIAL <<PK>>
+  --
+  car_type : VARCHAR(10) <<NOT NULL>>
+  customer_name : VARCHAR(255) <<NOT NULL>>
+  start_datetime : TIMESTAMP <<NOT NULL>>
+  end_datetime : TIMESTAMP <<NOT NULL>>
+  status : VARCHAR(10) <<NOT NULL, DEFAULT 'ACTIVE'>>
+  created_at : TIMESTAMP <<NOT NULL, DEFAULT NOW()>>
+  updated_at : TIMESTAMP <<NOT NULL, DEFAULT NOW()>>
+}
+
+' Relationships
+reservations }|--|| car_type : references
+car_inventory }|--|| car_type : references
+
+' Indexes and Constraints
+note bottom of reservations
+  Indexes:
+  - idx_reservations_overlap (car_type, start_datetime, end_datetime)
+  - idx_reservations_status (status)
+  
+  Constraints:
+  - CHECK (end_datetime > start_datetime)
+  - CHECK (customer_name != '')
+  - car_type IN ('SEDAN', 'SUV', 'VAN')
+end note
+
+note bottom of car_inventory
+  Constraints:
+  - UNIQUE (car_type)
+  - CHECK (total_count >= 0)
+  - car_type IN ('SEDAN', 'SUV', 'VAN')
+  
+  Initial Data:
+  - SEDAN: 5 cars
+  - SUV: 3 cars  
+  - VAN: 2 cars
+end note
+
+@enduml

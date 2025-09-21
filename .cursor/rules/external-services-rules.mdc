@@ -1,0 +1,272 @@
+---
+description: External Services Rules - Controlled External Interactions
+globs: ["**/*"]
+alwaysApply: false
+convertedAt: "2025-09-21T06:02:43.376492Z"
+---
+# External Services Rules - Controlled External Interactions
+
+## Core Principles for External Interactions
+
+### 1. NEVER Allow Autonomous Actions
+```markdown
+❌ FORBIDDEN Actions:
+- Starting servers or databases
+- Making network calls without permission
+- Installing dependencies
+- Modifying system files
+- Running deployment scripts
+- Executing database migrations
+
+✅ REQUIRED Approach:
+- ASK before any external action
+- PRESENT commands for user to run
+- WAIT for user confirmation
+- PROVIDE clear instructions
+```
+
+### 2. User Confirmation Protocol
+```java
+// When external action needed, generate instruction like this:
+
+/**
+ * DATABASE ACTION REQUIRED
+ * 
+ * Please run the following command to create the database:
+ * ```
+ * createdb -U postgres mydatabase
+ * ```
+ * 
+ * Then run migrations:
+ * ```
+ * ./mvnw liquibase:update
+ * ```
+ * 
+ * Confirm when complete to proceed.
+ */
+```
+
+## Database Interactions
+
+### 1. Database Setup Instructions
+```markdown
+## Database Setup Required
+
+Before proceeding, please ensure PostgreSQL is running and execute:
+
+1. Create database:
+   ```bash
+   psql -U postgres -c "CREATE DATABASE projectdb;"
+   ```
+
+2. Create user:
+   ```bash
+   psql -U postgres -c "CREATE USER appuser WITH PASSWORD 'secure-password';"
+   psql -U postgres -c "GRANT ALL PRIVILEGES ON DATABASE projectdb TO appuser;"
+   ```
+
+3. Run migrations:
+   ```bash
+   ./mvnw liquibase:update
+   ```
+
+4. Generate JOOQ classes:
+   ```bash
+   ./mvnw jooq-codegen:generate
+   ```
+
+Please confirm when complete or if you encounter any issues.
+```
+
+### 2. Test Database Configuration
+```java
+// Always use TestContainers for tests, never external DB
+@TestConfiguration
+public class TestDatabaseConfig {
+    
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15")
+        .withDatabaseName("testdb")
+        .withUsername("test")
+        .withPassword("test");
+    
+    // This starts automatically for tests only
+}
+
+// For local development, provide instructions:
+/**
+ * LOCAL DEVELOPMENT DATABASE
+ * 
+ * Option 1: Docker Compose (Recommended)
+ * ```bash
+ * docker-compose up -d postgres
+ * ```
+ * 
+ * Option 2: Local PostgreSQL
+ * Ensure PostgreSQL is running on port 5432
+ * with database 'projectdb' and user 'appuser'
+ */
+```
+
+## Server Management
+
+### 1. Application Server
+```markdown
+## Starting the Application
+
+To start the application, please run one of the following:
+
+### Development Mode:
+```bash
+./mvnw spring-boot:run -Dspring.profiles.active=dev
+```
+
+### Debug Mode:
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=5005"
+```
+
+### Production Build:
+```bash
+./mvnw clean package
+java -jar target/application.jar --spring.profiles.active=prod
+```
+
+Server will be available at: http://localhost:8080
+API Documentation: http://localhost:8080/swagger-ui.html
+```
+
+### 2. Never Auto-Start Servers
+```java
+// BAD ❌ - Never do this in cursor rules
+@PostConstruct
+public void startServer() {
+    SpringApplication.run(Application.class);
+}
+
+// GOOD ✅ - Provide instructions
+/**
+ * To test this endpoint:
+ * 1. Start the application: ./mvnw spring-boot:run
+ * 2. Send request: curl http://localhost:8080/api/resources
+ */
+```
+
+## External API Integrations
+
+### 1. Mock External Services in Tests
+```java
+@SpringBootTest
+class ExternalServiceTest {
+    
+    @MockBean
+    private ExternalServiceClient externalClient;
+    
+    @Test
+    void shouldHandleExternalService() {
+        // Always mock external services in tests
+        when(externalClient.fetchData(any()))
+            .thenReturn(mockResponse());
+            
+        // Never make real external calls in tests
+    }
+}
+```
+
+### 2. Configuration for External Services
+```yaml
+# application.yml - with clear documentation
+external:
+  service:
+    base-url: ${EXTERNAL_SERVICE_URL:http://localhost:8081}
+    api-key: ${EXTERNAL_API_KEY:dev-key}
+    timeout: ${EXTERNAL_TIMEOUT:30s}
+    retry:
+      max-attempts: 3
+      backoff: 1s
+
+# Note: Set environment variables before running:
+# export EXTERNAL_SERVICE_URL=https://api.example.com
+# export EXTERNAL_API_KEY=your-api-key
+```
+
+## Build and Dependency Management
+
+### 1. Dependency Installation
+```markdown
+## Installing Dependencies
+
+Please run the following to install/update dependencies:
+
+```bash
+# Download dependencies
+./mvnw dependency:resolve
+
+# Update dependencies (check for conflicts first)
+./mvnw versions:display-dependency-updates
+
+# Install specific dependency (add to pom.xml first)
+./mvnw clean install
+```
+
+If you encounter issues:
+1. Clear Maven cache: `rm -rf ~/.m2/repository`
+2. Force update: `./mvnw clean install -U`
+```
+
+### 2. Library Version Management
+```xml
+<!-- When suggesting library changes, provide context -->
+
+<!-- 
+PROPOSED CHANGE: Downgrade Spring Boot from 3.2.0 to 3.1.5
+
+REASON: Compatibility issue with current JOOQ version
+
+IMPACTS:
+- Loss of virtual thread support
+- Missing some observability features
+
+ALTERNATIVES:
+1. Upgrade JOOQ to 3.19.0 (preferred)
+2. Keep versions and patch compatibility
+3. Downgrade as proposed
+
+Please indicate your preference.
+-->
+```
+
+## Docker and Containers
+
+### 1. Docker Compose Templates
+```yaml
+# docker-compose.yml - for user to run manually
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: projectdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: secure-password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Additional services for development
+  adminer:
+    image: adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+
+# Instructions:
+# Start: docker-compose up -d
+# Stop: docker-compose down
+# Logs: docker-compose logs -f [service-name]
+# Clean: docker-compose down -v
