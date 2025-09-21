@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,7 +33,8 @@ public class AvailabilityController {
     private final AvailabilityMapper availabilityMapper;
     
     @Autowired
-    public AvailabilityController(AvailabilityUseCase availabilityUseCase, AvailabilityMapper availabilityMapper) {
+    // TODO fix this
+    public AvailabilityController(@Lazy AvailabilityUseCase availabilityUseCase, AvailabilityMapper availabilityMapper) {
         this.availabilityUseCase = availabilityUseCase;
         this.availabilityMapper = availabilityMapper;
     }

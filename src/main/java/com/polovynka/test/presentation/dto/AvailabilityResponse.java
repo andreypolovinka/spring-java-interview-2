@@ -2,18 +2,12 @@ package com.polovynka.test.presentation.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
 /**
  * DTO for car availability response.
  */
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class AvailabilityResponse {
     
     @JsonProperty("carType")
@@ -43,9 +37,60 @@ public class AvailabilityResponse {
         this.hasAvailability = availableCount > 0;
     }
     
+    // Default constructor
+    public AvailabilityResponse() {
+    }
+    
+    // All-args constructor
+    public AvailabilityResponse(String carType, LocalDateTime startDateTime, 
+                              LocalDateTime endDateTime, Integer availableCount, Boolean hasAvailability) {
+        this.carType = carType;
+        this.startDateTime = startDateTime;
+        this.endDateTime = endDateTime;
+        this.availableCount = availableCount;
+        this.hasAvailability = hasAvailability;
+    }
+    
+    // Getters and setters
+    public String getCarType() {
+        return carType;
+    }
+    
+    public void setCarType(String carType) {
+        this.carType = carType;
+    }
+    
+    public LocalDateTime getStartDateTime() {
+        return startDateTime;
+    }
+    
+    public void setStartDateTime(LocalDateTime startDateTime) {
+        this.startDateTime = startDateTime;
+    }
+    
+    public LocalDateTime getEndDateTime() {
+        return endDateTime;
+    }
+    
+    public void setEndDateTime(LocalDateTime endDateTime) {
+        this.endDateTime = endDateTime;
+    }
+    
+    public Integer getAvailableCount() {
+        return availableCount;
+    }
+    
     // Custom setter for availableCount to maintain business logic
     public void setAvailableCount(Integer availableCount) {
         this.availableCount = availableCount;
         this.hasAvailability = availableCount > 0;
+    }
+    
+    public Boolean getHasAvailability() {
+        return hasAvailability;
+    }
+    
+    public void setHasAvailability(Boolean hasAvailability) {
+        this.hasAvailability = hasAvailability;
     }
 }

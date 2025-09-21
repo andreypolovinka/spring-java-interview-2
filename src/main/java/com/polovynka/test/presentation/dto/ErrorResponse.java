@@ -2,9 +2,6 @@ package com.polovynka.test.presentation.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -12,9 +9,6 @@ import java.util.List;
 /**
  * DTO for error responses.
  */
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class ErrorResponse {
     
     @JsonProperty("timestamp")
@@ -36,6 +30,10 @@ public class ErrorResponse {
     @JsonProperty("details")
     private List<String> details;
     
+    // Default constructor
+    public ErrorResponse() {
+    }
+    
     // Constructor with basic parameters
     public ErrorResponse(Integer status, String error, String message, String path) {
         this();
@@ -48,6 +46,55 @@ public class ErrorResponse {
     // Constructor with all parameters
     public ErrorResponse(Integer status, String error, String message, String path, List<String> details) {
         this(status, error, message, path);
+        this.details = details;
+    }
+    
+    // Getters and setters
+    public LocalDateTime getTimestamp() {
+        return timestamp;
+    }
+    
+    public void setTimestamp(LocalDateTime timestamp) {
+        this.timestamp = timestamp;
+    }
+    
+    public Integer getStatus() {
+        return status;
+    }
+    
+    public void setStatus(Integer status) {
+        this.status = status;
+    }
+    
+    public String getError() {
+        return error;
+    }
+    
+    public void setError(String error) {
+        this.error = error;
+    }
+    
+    public String getMessage() {
+        return message;
+    }
+    
+    public void setMessage(String message) {
+        this.message = message;
+    }
+    
+    public String getPath() {
+        return path;
+    }
+    
+    public void setPath(String path) {
+        this.path = path;
+    }
+    
+    public List<String> getDetails() {
+        return details;
+    }
+    
+    public void setDetails(List<String> details) {
         this.details = details;
     }
 }
