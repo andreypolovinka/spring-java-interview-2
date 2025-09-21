@@ -5,7 +5,13 @@
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
 
-    <changeSet id="003-create-indexes" author="developer">
+    <changeSet id="003-create-indexes" author="developer" runOnChange="false">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists indexName="idx_reservations_car_type_datetime"/>
+            </not>
+        </preConditions>
+        
         <comment>Create indexes for efficient overlap queries and filtering</comment>
         
         <!-- Index for overlap detection queries on reservations -->

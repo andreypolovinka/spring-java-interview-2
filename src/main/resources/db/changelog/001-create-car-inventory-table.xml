@@ -5,7 +5,13 @@
     xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
 
-    <changeSet id="001-create-car-inventory-table" author="developer">
+    <changeSet id="001-create-car-inventory-table" author="developer" runOnChange="false">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="car_inventory"/>
+            </not>
+        </preConditions>
+        
         <comment>Create car_inventory table to store available car types and counts</comment>
         
         <createTable tableName="car_inventory">
