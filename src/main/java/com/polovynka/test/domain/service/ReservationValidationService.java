@@ -2,6 +2,7 @@ package com.polovynka.test.domain.service;
 
 import com.polovynka.test.domain.model.CarType;
 import com.polovynka.test.domain.model.Reservation;
+import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Objects;
  * enforcement. It ensures that all reservations meet the system's requirements
  * before they can be created or modified.</p>
  */
+@Component
 public final class ReservationValidationService {
     
     private final AvailabilityCalculator availabilityCalculator;

@@ -1,5 +1,7 @@
 package com.polovynka.test.domain.service;
 
+import org.springframework.stereotype.Component;
+
 import java.time.LocalDateTime;
 import java.time.Duration;
 import java.util.Objects;
@@ -11,6 +13,7 @@ import java.util.Objects;
  * according to business rules. It ensures that all time periods
  * used in the system meet the required constraints.</p>
  */
+@Component
 public final class DateTimeRangeValidationService {
     
     private static final Duration MIN_RESERVATION_DURATION = Duration.ofHours(1);
