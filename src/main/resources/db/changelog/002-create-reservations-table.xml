@@ -35,25 +35,25 @@
             </column>
         </createTable>
 
-        <addCheckConstraint
-            tableName="reservations"
-            constraintName="ck_reservations_end_after_start"
-            checkCondition="end_datetime > start_datetime"/>
+        <sql>
+            ALTER TABLE reservations ADD CONSTRAINT ck_reservations_end_after_start 
+            CHECK (end_datetime > start_datetime);
+        </sql>
 
-        <addCheckConstraint
-            tableName="reservations"
-            constraintName="ck_reservations_car_type_valid"
-            checkCondition="car_type IN ('SEDAN', 'SUV', 'VAN')"/>
+        <sql>
+            ALTER TABLE reservations ADD CONSTRAINT ck_reservations_car_type_valid 
+            CHECK (car_type IN ('SEDAN', 'SUV', 'VAN'));
+        </sql>
 
-        <addCheckConstraint
-            tableName="reservations"
-            constraintName="ck_reservations_status_valid"
-            checkCondition="status IN ('ACTIVE', 'INACTIVE')"/>
+        <sql>
+            ALTER TABLE reservations ADD CONSTRAINT ck_reservations_status_valid 
+            CHECK (status IN ('ACTIVE', 'INACTIVE'));
+        </sql>
 
-        <addCheckConstraint
-            tableName="reservations"
-            constraintName="ck_reservations_customer_name_not_empty"
-            checkCondition="LENGTH(TRIM(customer_name)) > 0"/>
+        <sql>
+            ALTER TABLE reservations ADD CONSTRAINT ck_reservations_customer_name_not_empty 
+            CHECK (LENGTH(TRIM(customer_name)) > 0);
+        </sql>
 
         <rollback>
             <dropTable tableName="reservations"/>

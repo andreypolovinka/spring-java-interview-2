@@ -26,15 +26,15 @@
             </column>
         </createTable>
 
-        <addCheckConstraint
-            tableName="car_inventory"
-            constraintName="ck_car_inventory_total_count_positive"
-            checkCondition="total_count >= 0"/>
+        <sql>
+            ALTER TABLE car_inventory ADD CONSTRAINT ck_car_inventory_total_count_positive 
+            CHECK (total_count >= 0);
+        </sql>
 
-        <addCheckConstraint
-            tableName="car_inventory"
-            constraintName="ck_car_inventory_car_type_valid"
-            checkCondition="car_type IN ('SEDAN', 'SUV', 'VAN')"/>
+        <sql>
+            ALTER TABLE car_inventory ADD CONSTRAINT ck_car_inventory_car_type_valid 
+            CHECK (car_type IN ('SEDAN', 'SUV', 'VAN'));
+        </sql>
 
         <rollback>
             <dropTable tableName="car_inventory"/>

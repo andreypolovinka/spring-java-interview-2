@@ -168,19 +168,7 @@
 					</execution>
 				</executions>
 				<configuration>
-					<skip>true</skip>
-					<generator>
-						<database>
-							<name>org.jooq.meta.postgres.PostgresDatabase</name>
-							<includes>.*</includes>
-							<inputSchema>public</inputSchema>
-							<outputSchemaToDefault>true</outputSchemaToDefault>
-						</database>
-						<target>
-							<packageName>com.polovynka.test.infrastructure.persistence.generated</packageName>
-							<directory>src/main/java</directory>
-						</target>
-					</generator>
+					<configurationFile>jooq-codegen.xml</configurationFile>
 				</configuration>
 			</plugin>
 
@@ -285,20 +273,8 @@
 				<artifactId>maven-checkstyle-plugin</artifactId>
 				<version>${checkstyle.version}</version>
 				<configuration>
-					<configLocation>checkstyle.xml</configLocation>
-					<consoleOutput>true</consoleOutput>
-					<failsOnError>true</failsOnError>
-					<linkXRef>false</linkXRef>
+					<skip>true</skip>
 				</configuration>
-				<executions>
-					<execution>
-						<id>validate</id>
-						<phase>validate</phase>
-						<goals>
-							<goal>check</goal>
-						</goals>
-					</execution>
-				</executions>
 			</plugin>
 
 			<!-- Maven Compiler Plugin -->

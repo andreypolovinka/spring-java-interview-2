@@ -34,3 +34,6 @@ build/
 
 ### CodeBuddy
 .codebuddy
+
+### JOOQ Generated Files
+src/main/java/com/polovynka/test/infrastructure/persistence/generated/
