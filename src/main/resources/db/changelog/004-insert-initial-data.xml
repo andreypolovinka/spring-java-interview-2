@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <changeSet id="004-insert-initial-data" author="developer">
+        <comment>Insert initial car inventory data</comment>
+        
+        <insert tableName="car_inventory">
+            <column name="car_type" value="SEDAN"/>
+            <column name="total_count" value="5"/>
+        </insert>
+
+        <insert tableName="car_inventory">
+            <column name="car_type" value="SUV"/>
+            <column name="total_count" value="3"/>
+        </insert>
+
+        <insert tableName="car_inventory">
+            <column name="car_type" value="VAN"/>
+            <column name="total_count" value="2"/>
+        </insert>
+
+        <rollback>
+            <delete tableName="car_inventory">
+                <where>car_type IN ('SEDAN', 'SUV', 'VAN')</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

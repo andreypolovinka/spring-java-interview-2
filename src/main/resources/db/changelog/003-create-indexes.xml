@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <changeSet id="003-create-indexes" author="developer">
+        <comment>Create indexes for efficient overlap queries and filtering</comment>
+        
+        <!-- Index for overlap detection queries on reservations -->
+        <createIndex
+            tableName="reservations"
+            indexName="idx_reservations_car_type_datetime"
+            unique="false">
+            <column name="car_type"/>
+            <column name="start_datetime"/>
+            <column name="end_datetime"/>
+        </createIndex>
+
+        <!-- Index for status filtering -->
+        <createIndex
+            tableName="reservations"
+            indexName="idx_reservations_status"
+            unique="false">
+            <column name="status"/>
+        </createIndex>
+
+        <!-- Index for customer name searches -->
+        <createIndex
+            tableName="reservations"
+            indexName="idx_reservations_customer_name"
+            unique="false">
+            <column name="customer_name"/>
+        </createIndex>
+
+        <!-- Index for created_at ordering -->
+        <createIndex
+            tableName="reservations"
+            indexName="idx_reservations_created_at"
+            unique="false">
+            <column name="created_at" descending="true"/>
+        </createIndex>
+
+        <rollback>
+            <dropIndex tableName="reservations" indexName="idx_reservations_car_type_datetime"/>
+            <dropIndex tableName="reservations" indexName="idx_reservations_status"/>
+            <dropIndex tableName="reservations" indexName="idx_reservations_customer_name"/>
+            <dropIndex tableName="reservations" indexName="idx_reservations_created_at"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

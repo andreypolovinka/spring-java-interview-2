@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <changeSet id="002-create-reservations-table" author="developer">
+        <comment>Create reservations table to store car reservation records</comment>
+        
+        <createTable tableName="reservations">
+            <column name="id" type="SERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="car_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="customer_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_datetime" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_datetime" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(10)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addCheckConstraint
+            tableName="reservations"
+            constraintName="ck_reservations_end_after_start"
+            checkCondition="end_datetime > start_datetime"/>
+
+        <addCheckConstraint
+            tableName="reservations"
+            constraintName="ck_reservations_car_type_valid"
+            checkCondition="car_type IN ('SEDAN', 'SUV', 'VAN')"/>
+
+        <addCheckConstraint
+            tableName="reservations"
+            constraintName="ck_reservations_status_valid"
+            checkCondition="status IN ('ACTIVE', 'INACTIVE')"/>
+
+        <addCheckConstraint
+            tableName="reservations"
+            constraintName="ck_reservations_customer_name_not_empty"
+            checkCondition="LENGTH(TRIM(customer_name)) > 0"/>
+
+        <rollback>
+            <dropTable tableName="reservations"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.25.xsd">
+
+    <changeSet id="001-create-car-inventory-table" author="developer">
+        <comment>Create car_inventory table to store available car types and counts</comment>
+        
+        <createTable tableName="car_inventory">
+            <column name="id" type="SERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="car_type" type="VARCHAR(10)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="total_count" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addCheckConstraint
+            tableName="car_inventory"
+            constraintName="ck_car_inventory_total_count_positive"
+            checkCondition="total_count >= 0"/>
+
+        <addCheckConstraint
+            tableName="car_inventory"
+            constraintName="ck_car_inventory_car_type_valid"
+            checkCondition="car_type IN ('SEDAN', 'SUV', 'VAN')"/>
+
+        <rollback>
+            <dropTable tableName="car_inventory"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
