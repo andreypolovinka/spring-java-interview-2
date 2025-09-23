@@ -1,8 +1,6 @@
 ---
 description: API Design Rules - Contract-First REST Development
-globs: ["**/*"]
 alwaysApply: false
-convertedAt: "2025-09-21T06:02:43.379183Z"
 ---
 # API Design Rules - Contract-First REST Development
 

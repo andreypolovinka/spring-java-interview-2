@@ -1,8 +1,6 @@
 ---
 description: Testing Rules - TDD & Quality Assurance
-globs: ["**/*"]
 alwaysApply: false
-convertedAt: "2025-09-21T06:02:43.373205Z"
 ---
 # Testing Rules - TDD & Quality Assurance
 

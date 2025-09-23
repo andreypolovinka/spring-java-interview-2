@@ -1,8 +1,6 @@
 ---
 description: External Services Rules - Controlled External Interactions
-globs: ["**/*"]
 alwaysApply: false
-convertedAt: "2025-09-21T06:02:43.376492Z"
 ---
 # External Services Rules - Controlled External Interactions
 

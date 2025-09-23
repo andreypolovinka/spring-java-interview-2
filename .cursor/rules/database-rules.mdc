@@ -1,8 +1,6 @@
 ---
 description: Database Rules - Schema-First with PostgreSQL, JOOQ & Liquibase
-globs: ["**/*"]
 alwaysApply: false
-convertedAt: "2025-09-21T06:02:43.378225Z"
 ---
 # Database Rules - Schema-First with PostgreSQL, JOOQ & Liquibase
 

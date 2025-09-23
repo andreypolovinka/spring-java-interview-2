@@ -1,8 +1,6 @@
 ---
 description: Architecture Rules - Clean Hexagonal Architecture
-globs: ["**/*"]
 alwaysApply: false
-convertedAt: "2025-09-21T06:02:43.375172Z"
 ---
 # Architecture Rules - Clean Hexagonal Architecture
 
